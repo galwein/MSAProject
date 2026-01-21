@@ -1,0 +1,159 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+*.pyc
+
+# Virtual environments
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+.venv/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+*.ipynb_checkpoints
+
+# IDE and Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+*.bak
+
+# Log files
+*.log.*
+log.txt
+log.txt.tmp
+*.tmp
+
+# AlphaFold3 Job outputs
+af_jobs*/
+*_jobs/
+jobs_output/
+output_jobs/
+
+# Large data files
+*.cif
+*.pdb
+*.mmcif
+*.mmtf
+*.pkl
+*.pickle
+*.hdf5
+*.h5
+
+# FASTA files (if large/generated)
+# Uncomment if you don't want to track FASTA files:
+# *.fasta
+# *.fa
+# *.faa
+# *.fna
+# *.ffn
+
+# Alignment files
+*.aln
+*.clustal
+*.sto
+*.a3m
+*.a2m
+
+# MSA databases (usually large)
+*.msa
+msa_data/
+databases/
+
+# Compressed archives
+*.zip
+*.tar.gz
+*.tgz
+*.tar.bz2
+*.gz
+*.bz2
+*.7z
+*.rar
+
+# Results and output directories
+results/
+output/
+outputs/
+predictions/
+models/
+structures/
+
+# Temporary directories
+tmp/
+temp/
+.tmp/
+
+# Data directories (uncomment if you don't want to track data)
+# data/
+# raw_data/
+# processed_data/
+
+# R files
+.Rhistory
+.Rdata
+.RData
+.Rproj.user
+Rplots.pdf
+
+# CSV files (if generated/large)
+# Uncomment if you don't want to track CSV files:
+# *.csv
+
+# Test outputs
+test_output/
+test_results/
+
+# Benchmark and performance logs
+benchmark/
+*.benchmark
+
+# Slurm/cluster job logs
+slurm-*.out
+*.err
+*.out
+job_*.out
+
+# Configuration files with sensitive data
+*secret*.json
+*credentials*.json
+config_local.json
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Linux
+*~
+.directory

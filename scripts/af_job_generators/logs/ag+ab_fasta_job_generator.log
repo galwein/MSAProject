@@ -1,0 +1,971 @@
+[1] galwein@cinder-gw-02:/cs/labs/dina/lotemtzur/MSAproject/scripts/af_job_generators $  ./process_fasta_folder.sh \
+    -i ../../TomerData/sabdab_test/fastas \
+    -o ../../af_jobs_test_set
+
+==========================================
+FASTA Folder Job Generator
+==========================================
+Input folder:  ../../TomerData/sabdab_test/fastas
+Output folder: ../../af_jobs_test_set
+Model seeds:   1
+==========================================
+
+Found 71 FASTA file(s) to process
+
+Processing: 7nxx_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7nxx_0.fasta
+[INFO] Found 2 sequence(s)
+  - Chain: 7nxx_0:A	153 (153 residues)
+  - Chain: 7nxx_0:H	130 (130 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7nxx_0_20260121_104959/job_7nxx_0_20260121_104959.json
+  - Job name: job_7nxx_0_20260121_104959
+  - Model seeds: [1]
+  - Number of chains: 2
+  - Chain IDs: 7nxx_0:A	153, 7nxx_0:H	130
+  ✓ Success
+
+Processing: 7ox1_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7ox1_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 7ox1_0:G	111 (111 residues)
+  - Chain: 7ox1_0:H	127 (127 residues)
+  - Chain: 7ox1_0:L	108 (108 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7ox1_0_20260121_104959/job_7ox1_0_20260121_104959.json
+  - Job name: job_7ox1_0_20260121_104959
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 7ox1_0:G	111, 7ox1_0:H	127, 7ox1_0:L	108
+  ✓ Success
+
+Processing: 7q6c_1.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7q6c_1.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 7q6c_1:A	163 (163 residues)
+  - Chain: 7q6c_1:H	118 (118 residues)
+  - Chain: 7q6c_1:L	112 (112 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7q6c_1_20260121_105000/job_7q6c_1_20260121_105000.json
+  - Job name: job_7q6c_1_20260121_105000
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 7q6c_1:A	163, 7q6c_1:H	118, 7q6c_1:L	112
+  ✓ Success
+
+Processing: 7qbe_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7qbe_0.fasta
+[INFO] Found 2 sequence(s)
+  - Chain: 7qbe_0:A	394 (394 residues)
+  - Chain: 7qbe_0:H	122 (122 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7qbe_0_20260121_105000/job_7qbe_0_20260121_105000.json
+  - Job name: job_7qbe_0_20260121_105000
+  - Model seeds: [1]
+  - Number of chains: 2
+  - Chain IDs: 7qbe_0:A	394, 7qbe_0:H	122
+  ✓ Success
+
+Processing: 7qha_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7qha_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 7qha_0:B	427 (427 residues)
+  - Chain: 7qha_0:A	153 (153 residues)
+  - Chain: 7qha_0:H	104 (104 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7qha_0_20260121_105000/job_7qha_0_20260121_105000.json
+  - Job name: job_7qha_0_20260121_105000
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 7qha_0:B	427, 7qha_0:A	153, 7qha_0:H	104
+  ✓ Success
+
+Processing: 7quh_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7quh_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 7quh_0:A	135 (135 residues)
+  - Chain: 7quh_0:H	120 (120 residues)
+  - Chain: 7quh_0:L	106 (106 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7quh_0_20260121_105000/job_7quh_0_20260121_105000.json
+  - Job name: job_7quh_0_20260121_105000
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 7quh_0:A	135, 7quh_0:H	120, 7quh_0:L	106
+  ✓ Success
+
+Processing: 7r24_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7r24_0.fasta
+[INFO] Found 2 sequence(s)
+  - Chain: 7r24_0:A	150 (150 residues)
+  - Chain: 7r24_0:H	125 (125 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7r24_0_20260121_105001/job_7r24_0_20260121_105001.json
+  - Job name: job_7r24_0_20260121_105001
+  - Model seeds: [1]
+  - Number of chains: 2
+  - Chain IDs: 7r24_0:A	150, 7r24_0:H	125
+  ✓ Success
+
+Processing: 7r24_1.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7r24_1.fasta
+[INFO] Found 2 sequence(s)
+  - Chain: 7r24_1:A	150 (150 residues)
+  - Chain: 7r24_1:H	118 (118 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7r24_1_20260121_105001/job_7r24_1_20260121_105001.json
+  - Job name: job_7r24_1_20260121_105001
+  - Model seeds: [1]
+  - Number of chains: 2
+  - Chain IDs: 7r24_1:A	150, 7r24_1:H	118
+  ✓ Success
+
+Processing: 7spa_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7spa_0.fasta
+[INFO] Found 2 sequence(s)
+  - Chain: 7spa_0:A	497 (497 residues)
+  - Chain: 7spa_0:H	123 (123 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7spa_0_20260121_105001/job_7spa_0_20260121_105001.json
+  - Job name: job_7spa_0_20260121_105001
+  - Model seeds: [1]
+  - Number of chains: 2
+  - Chain IDs: 7spa_0:A	497, 7spa_0:H	123
+  ✓ Success
+
+Processing: 7t4q_1.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7t4q_1.fasta
+[INFO] Found 4 sequence(s)
+  - Chain: 7t4q_1:C	124 (124 residues)
+  - Chain: 7t4q_1:E	111 (111 residues)
+  - Chain: 7t4q_1:H	124 (124 residues)
+  - Chain: 7t4q_1:L	111 (111 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7t4q_1_20260121_105001/job_7t4q_1_20260121_105001.json
+  - Job name: job_7t4q_1_20260121_105001
+  - Model seeds: [1]
+  - Number of chains: 4
+  - Chain IDs: 7t4q_1:C	124, 7t4q_1:E	111, 7t4q_1:H	124, 7t4q_1:L	111
+  ✓ Success
+
+Processing: 7t4q_2.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7t4q_2.fasta
+[INFO] Found 4 sequence(s)
+  - Chain: 7t4q_2:D	164 (164 residues)
+  - Chain: 7t4q_2:B	233 (233 residues)
+  - Chain: 7t4q_2:H	122 (122 residues)
+  - Chain: 7t4q_2:L	107 (107 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7t4q_2_20260121_105002/job_7t4q_2_20260121_105002.json
+  - Job name: job_7t4q_2_20260121_105002
+  - Model seeds: [1]
+  - Number of chains: 4
+  - Chain IDs: 7t4q_2:D	164, 7t4q_2:B	233, 7t4q_2:H	122, 7t4q_2:L	107
+  ✓ Success
+
+Processing: 7tuf_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7tuf_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 7tuf_0:D	343 (343 residues)
+  - Chain: 7tuf_0:H	120 (120 residues)
+  - Chain: 7tuf_0:L	106 (106 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7tuf_0_20260121_105002/job_7tuf_0_20260121_105002.json
+  - Job name: job_7tuf_0_20260121_105002
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 7tuf_0:D	343, 7tuf_0:H	120, 7tuf_0:L	106
+  ✓ Success
+
+Processing: 7tzh_1.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7tzh_1.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 7tzh_1:B	173 (173 residues)
+  - Chain: 7tzh_1:H	122 (122 residues)
+  - Chain: 7tzh_1:L	106 (106 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7tzh_1_20260121_105002/job_7tzh_1_20260121_105002.json
+  - Job name: job_7tzh_1_20260121_105002
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 7tzh_1:B	173, 7tzh_1:H	122, 7tzh_1:L	106
+  ✓ Success
+
+Processing: 7u5b_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7u5b_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 7u5b_0:J	163 (163 residues)
+  - Chain: 7u5b_0:H	120 (120 residues)
+  - Chain: 7u5b_0:L	110 (110 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7u5b_0_20260121_105003/job_7u5b_0_20260121_105003.json
+  - Job name: job_7u5b_0_20260121_105003
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 7u5b_0:J	163, 7u5b_0:H	120, 7u5b_0:L	110
+  ✓ Success
+
+Processing: 7ubx_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7ubx_0.fasta
+[INFO] Found 2 sequence(s)
+  - Chain: 7ubx_0:A	378 (378 residues)
+  - Chain: 7ubx_0:H	121 (121 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7ubx_0_20260121_105003/job_7ubx_0_20260121_105003.json
+  - Job name: job_7ubx_0_20260121_105003
+  - Model seeds: [1]
+  - Number of chains: 2
+  - Chain IDs: 7ubx_0:A	378, 7ubx_0:H	121
+  ✓ Success
+
+Processing: 7urd_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7urd_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 7urd_0:A	432 (432 residues)
+  - Chain: 7urd_0:H	119 (119 residues)
+  - Chain: 7urd_0:L	107 (107 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7urd_0_20260121_105003/job_7urd_0_20260121_105003.json
+  - Job name: job_7urd_0_20260121_105003
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 7urd_0:A	432, 7urd_0:H	119, 7urd_0:L	107
+  ✓ Success
+
+Processing: 7uvf_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7uvf_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 7uvf_0:A	117 (117 residues)
+  - Chain: 7uvf_0:H	118 (118 residues)
+  - Chain: 7uvf_0:L	107 (107 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7uvf_0_20260121_105004/job_7uvf_0_20260121_105004.json
+  - Job name: job_7uvf_0_20260121_105004
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 7uvf_0:A	117, 7uvf_0:H	118, 7uvf_0:L	107
+  ✓ Success
+
+Processing: 7vgr_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7vgr_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 7vgr_0:A	198 (198 residues)
+  - Chain: 7vgr_0:H	120 (120 residues)
+  - Chain: 7vgr_0:L	111 (111 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7vgr_0_20260121_105004/job_7vgr_0_20260121_105004.json
+  - Job name: job_7vgr_0_20260121_105004
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 7vgr_0:A	198, 7vgr_0:H	120, 7vgr_0:L	111
+  ✓ Success
+
+Processing: 7vgs_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7vgs_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 7vgs_0:A	196 (196 residues)
+  - Chain: 7vgs_0:H	113 (113 residues)
+  - Chain: 7vgs_0:L	111 (111 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7vgs_0_20260121_105004/job_7vgs_0_20260121_105004.json
+  - Job name: job_7vgs_0_20260121_105004
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 7vgs_0:A	196, 7vgs_0:H	113, 7vgs_0:L	111
+  ✓ Success
+
+Processing: 7wki_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7wki_0.fasta
+[INFO] Found 2 sequence(s)
+  - Chain: 7wki_0:A	127 (127 residues)
+  - Chain: 7wki_0:H	132 (132 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7wki_0_20260121_105004/job_7wki_0_20260121_105004.json
+  - Job name: job_7wki_0_20260121_105004
+  - Model seeds: [1]
+  - Number of chains: 2
+  - Chain IDs: 7wki_0:A	127, 7wki_0:H	132
+  ✓ Success
+
+Processing: 7xli_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7xli_0.fasta
+[INFO] Found 2 sequence(s)
+  - Chain: 7xli_0:A	110 (110 residues)
+  - Chain: 7xli_0:H	125 (125 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7xli_0_20260121_105005/job_7xli_0_20260121_105005.json
+  - Job name: job_7xli_0_20260121_105005
+  - Model seeds: [1]
+  - Number of chains: 2
+  - Chain IDs: 7xli_0:A	110, 7xli_0:H	125
+  ✓ Success
+
+Processing: 7ym8_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7ym8_0.fasta
+[INFO] Found 2 sequence(s)
+  - Chain: 7ym8_0:A	271 (271 residues)
+  - Chain: 7ym8_0:H	116 (116 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7ym8_0_20260121_105005/job_7ym8_0_20260121_105005.json
+  - Job name: job_7ym8_0_20260121_105005
+  - Model seeds: [1]
+  - Number of chains: 2
+  - Chain IDs: 7ym8_0:A	271, 7ym8_0:H	116
+  ✓ Success
+
+Processing: 7yru_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7yru_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 7yru_0:A	78 (78 residues)
+  - Chain: 7yru_0:H	121 (121 residues)
+  - Chain: 7yru_0:L	107 (107 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7yru_0_20260121_105005/job_7yru_0_20260121_105005.json
+  - Job name: job_7yru_0_20260121_105005
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 7yru_0:A	78, 7yru_0:H	121, 7yru_0:L	107
+  ✓ Success
+
+Processing: 7yud_1.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7yud_1.fasta
+[INFO] Found 2 sequence(s)
+  - Chain: 7yud_1:R	417 (417 residues)
+  - Chain: 7yud_1:H	126 (126 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7yud_1_20260121_105005/job_7yud_1_20260121_105005.json
+  - Job name: job_7yud_1_20260121_105005
+  - Model seeds: [1]
+  - Number of chains: 2
+  - Chain IDs: 7yud_1:R	417, 7yud_1:H	126
+  ✓ Success
+
+Processing: 7zk1_1.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7zk1_1.fasta
+[INFO] Found 2 sequence(s)
+  - Chain: 7zk1_1:A	243 (243 residues)
+  - Chain: 7zk1_1:H	121 (121 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7zk1_1_20260121_105006/job_7zk1_1_20260121_105006.json
+  - Job name: job_7zk1_1_20260121_105006
+  - Model seeds: [1]
+  - Number of chains: 2
+  - Chain IDs: 7zk1_1:A	243, 7zk1_1:H	121
+  ✓ Success
+
+Processing: 7zkz_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7zkz_0.fasta
+[INFO] Found 2 sequence(s)
+  - Chain: 7zkz_0:A	231 (231 residues)
+  - Chain: 7zkz_0:H	127 (127 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7zkz_0_20260121_105006/job_7zkz_0_20260121_105006.json
+  - Job name: job_7zkz_0_20260121_105006
+  - Model seeds: [1]
+  - Number of chains: 2
+  - Chain IDs: 7zkz_0:A	231, 7zkz_0:H	127
+  ✓ Success
+
+Processing: 7zkz_1.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7zkz_1.fasta
+[INFO] Found 2 sequence(s)
+  - Chain: 7zkz_1:A	231 (231 residues)
+  - Chain: 7zkz_1:H	122 (122 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7zkz_1_20260121_105006/job_7zkz_1_20260121_105006.json
+  - Job name: job_7zkz_1_20260121_105006
+  - Model seeds: [1]
+  - Number of chains: 2
+  - Chain IDs: 7zkz_1:A	231, 7zkz_1:H	122
+  ✓ Success
+
+Processing: 7zoz_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7zoz_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 7zoz_0:A	125 (125 residues)
+  - Chain: 7zoz_0:H	122 (122 residues)
+  - Chain: 7zoz_0:L	107 (107 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7zoz_0_20260121_105006/job_7zoz_0_20260121_105006.json
+  - Job name: job_7zoz_0_20260121_105006
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 7zoz_0:A	125, 7zoz_0:H	122, 7zoz_0:L	107
+  ✓ Success
+
+Processing: 7zxk_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/7zxk_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 7zxk_0:C	166 (166 residues)
+  - Chain: 7zxk_0:H	126 (126 residues)
+  - Chain: 7zxk_0:L	113 (113 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_7zxk_0_20260121_105007/job_7zxk_0_20260121_105007.json
+  - Job name: job_7zxk_0_20260121_105007
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 7zxk_0:C	166, 7zxk_0:H	126, 7zxk_0:L	113
+  ✓ Success
+
+Processing: 8aci_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8aci_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8aci_0:A	138 (138 residues)
+  - Chain: 8aci_0:H	118 (118 residues)
+  - Chain: 8aci_0:L	111 (111 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8aci_0_20260121_105007/job_8aci_0_20260121_105007.json
+  - Job name: job_8aci_0_20260121_105007
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8aci_0:A	138, 8aci_0:H	118, 8aci_0:L	111
+  ✓ Success
+
+Processing: 8b7h_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8b7h_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8b7h_0:A	74 (74 residues)
+  - Chain: 8b7h_0:H	124 (124 residues)
+  - Chain: 8b7h_0:L	112 (112 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8b7h_0_20260121_105007/job_8b7h_0_20260121_105007.json
+  - Job name: job_8b7h_0_20260121_105007
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8b7h_0:A	74, 8b7h_0:H	124, 8b7h_0:L	112
+  ✓ Success
+
+Processing: 8c5h_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8c5h_0.fasta
+[INFO] Found 2 sequence(s)
+  - Chain: 8c5h_0:S	123 (123 residues)
+  - Chain: 8c5h_0:H	117 (117 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8c5h_0_20260121_105007/job_8c5h_0_20260121_105007.json
+  - Job name: job_8c5h_0_20260121_105007
+  - Model seeds: [1]
+  - Number of chains: 2
+  - Chain IDs: 8c5h_0:S	123, 8c5h_0:H	117
+  ✓ Success
+
+Processing: 8c7m_1.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8c7m_1.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8c7m_1:A	275 (275 residues)
+  - Chain: 8c7m_1:H	121 (121 residues)
+  - Chain: 8c7m_1:L	107 (107 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8c7m_1_20260121_105008/job_8c7m_1_20260121_105008.json
+  - Job name: job_8c7m_1_20260121_105008
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8c7m_1:A	275, 8c7m_1:H	121, 8c7m_1:L	107
+  ✓ Success
+
+Processing: 8c9x_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8c9x_0.fasta
+[INFO] Found 2 sequence(s)
+  - Chain: 8c9x_0:A	207 (207 residues)
+  - Chain: 8c9x_0:H	120 (120 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8c9x_0_20260121_105008/job_8c9x_0_20260121_105008.json
+  - Job name: job_8c9x_0_20260121_105008
+  - Model seeds: [1]
+  - Number of chains: 2
+  - Chain IDs: 8c9x_0:A	207, 8c9x_0:H	120
+  ✓ Success
+
+Processing: 8ci1_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8ci1_0.fasta
+[INFO] Found 2 sequence(s)
+  - Chain: 8ci1_0:A	208 (208 residues)
+  - Chain: 8ci1_0:H	124 (124 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8ci1_0_20260121_105008/job_8ci1_0_20260121_105008.json
+  - Job name: job_8ci1_0_20260121_105008
+  - Model seeds: [1]
+  - Number of chains: 2
+  - Chain IDs: 8ci1_0:A	208, 8ci1_0:H	124
+  ✓ Success
+
+Processing: 8cz5_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8cz5_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8cz5_0:A	333 (333 residues)
+  - Chain: 8cz5_0:H	122 (122 residues)
+  - Chain: 8cz5_0:L	107 (107 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8cz5_0_20260121_105008/job_8cz5_0_20260121_105008.json
+  - Job name: job_8cz5_0_20260121_105008
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8cz5_0:A	333, 8cz5_0:H	122, 8cz5_0:L	107
+  ✓ Success
+
+Processing: 8cz8_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8cz8_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8cz8_0:E	148 (148 residues)
+  - Chain: 8cz8_0:H	119 (119 residues)
+  - Chain: 8cz8_0:L	111 (111 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8cz8_0_20260121_105009/job_8cz8_0_20260121_105009.json
+  - Job name: job_8cz8_0_20260121_105009
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8cz8_0:E	148, 8cz8_0:H	119, 8cz8_0:L	111
+  ✓ Success
+
+Processing: 8cz8_1.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8cz8_1.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8cz8_1:E	148 (148 residues)
+  - Chain: 8cz8_1:H	118 (118 residues)
+  - Chain: 8cz8_1:L	106 (106 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8cz8_1_20260121_105009/job_8cz8_1_20260121_105009.json
+  - Job name: job_8cz8_1_20260121_105009
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8cz8_1:E	148, 8cz8_1:H	118, 8cz8_1:L	106
+  ✓ Success
+
+Processing: 8d7e_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8d7e_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8d7e_0:C	282 (282 residues)
+  - Chain: 8d7e_0:H	117 (117 residues)
+  - Chain: 8d7e_0:L	108 (108 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8d7e_0_20260121_105009/job_8d7e_0_20260121_105009.json
+  - Job name: job_8d7e_0_20260121_105009
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8d7e_0:C	282, 8d7e_0:H	117, 8d7e_0:L	108
+  ✓ Success
+
+Processing: 8d7e_1.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8d7e_1.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8d7e_1:C	282 (282 residues)
+  - Chain: 8d7e_1:H	120 (120 residues)
+  - Chain: 8d7e_1:L	108 (108 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8d7e_1_20260121_105009/job_8d7e_1_20260121_105009.json
+  - Job name: job_8d7e_1_20260121_105009
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8d7e_1:C	282, 8d7e_1:H	120, 8d7e_1:L	108
+  ✓ Success
+
+Processing: 8da1_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8da1_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8da1_0:I	74 (74 residues)
+  - Chain: 8da1_0:H	126 (126 residues)
+  - Chain: 8da1_0:L	107 (107 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8da1_0_20260121_105010/job_8da1_0_20260121_105010.json
+  - Job name: job_8da1_0_20260121_105010
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8da1_0:I	74, 8da1_0:H	126, 8da1_0:L	107
+  ✓ Success
+
+Processing: 8db4_1.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8db4_1.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8db4_1:E	95 (95 residues)
+  - Chain: 8db4_1:H	121 (121 residues)
+  - Chain: 8db4_1:L	107 (107 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8db4_1_20260121_105010/job_8db4_1_20260121_105010.json
+  - Job name: job_8db4_1_20260121_105010
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8db4_1:E	95, 8db4_1:H	121, 8db4_1:L	107
+  ✓ Success
+
+Processing: 8dkx_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8dkx_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8dkx_0:P	334 (334 residues)
+  - Chain: 8dkx_0:H	112 (112 residues)
+  - Chain: 8dkx_0:L	106 (106 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8dkx_0_20260121_105010/job_8dkx_0_20260121_105010.json
+  - Job name: job_8dkx_0_20260121_105010
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8dkx_0:P	334, 8dkx_0:H	112, 8dkx_0:L	106
+  ✓ Success
+
+Processing: 8dqu_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8dqu_0.fasta
+[INFO] Found 2 sequence(s)
+  - Chain: 8dqu_0:C	78 (78 residues)
+  - Chain: 8dqu_0:H	125 (125 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8dqu_0_20260121_105010/job_8dqu_0_20260121_105010.json
+  - Job name: job_8dqu_0_20260121_105010
+  - Model seeds: [1]
+  - Number of chains: 2
+  - Chain IDs: 8dqu_0:C	78, 8dqu_0:H	125
+  ✓ Success
+
+Processing: 8ee2_1.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8ee2_1.fasta
+[INFO] Found 2 sequence(s)
+  - Chain: 8ee2_1:B	293 (293 residues)
+  - Chain: 8ee2_1:H	119 (119 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8ee2_1_20260121_105011/job_8ee2_1_20260121_105011.json
+  - Job name: job_8ee2_1_20260121_105011
+  - Model seeds: [1]
+  - Number of chains: 2
+  - Chain IDs: 8ee2_1:B	293, 8ee2_1:H	119
+  ✓ Success
+
+Processing: 8ew6_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8ew6_0.fasta
+[INFO] Found 2 sequence(s)
+  - Chain: 8ew6_0:W	107 (107 residues)
+  - Chain: 8ew6_0:H	123 (123 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8ew6_0_20260121_105011/job_8ew6_0_20260121_105011.json
+  - Job name: job_8ew6_0_20260121_105011
+  - Model seeds: [1]
+  - Number of chains: 2
+  - Chain IDs: 8ew6_0:W	107, 8ew6_0:H	123
+  ✓ Success
+
+Processing: 8f6o_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8f6o_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8f6o_0:C	101 (101 residues)
+  - Chain: 8f6o_0:H	122 (122 residues)
+  - Chain: 8f6o_0:L	110 (110 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8f6o_0_20260121_105011/job_8f6o_0_20260121_105011.json
+  - Job name: job_8f6o_0_20260121_105011
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8f6o_0:C	101, 8f6o_0:H	122, 8f6o_0:L	110
+  ✓ Success
+
+Processing: 8g4p_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8g4p_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8g4p_0:E	94 (94 residues)
+  - Chain: 8g4p_0:H	124 (124 residues)
+  - Chain: 8g4p_0:L	106 (106 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8g4p_0_20260121_105011/job_8g4p_0_20260121_105011.json
+  - Job name: job_8g4p_0_20260121_105011
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8g4p_0:E	94, 8g4p_0:H	124, 8g4p_0:L	106
+  ✓ Success
+
+Processing: 8g4p_1.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8g4p_1.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8g4p_1:E	94 (94 residues)
+  - Chain: 8g4p_1:H	125 (125 residues)
+  - Chain: 8g4p_1:L	107 (107 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8g4p_1_20260121_105012/job_8g4p_1_20260121_105012.json
+  - Job name: job_8g4p_1_20260121_105012
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8g4p_1:E	94, 8g4p_1:H	125, 8g4p_1:L	107
+  ✓ Success
+
+Processing: 8gq5_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8gq5_0.fasta
+[INFO] Found 2 sequence(s)
+  - Chain: 8gq5_0:A	226 (226 residues)
+  - Chain: 8gq5_0:H	112 (112 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8gq5_0_20260121_105012/job_8gq5_0_20260121_105012.json
+  - Job name: job_8gq5_0_20260121_105012
+  - Model seeds: [1]
+  - Number of chains: 2
+  - Chain IDs: 8gq5_0:A	226, 8gq5_0:H	112
+  ✓ Success
+
+Processing: 8hbj_1.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8hbj_1.fasta
+[INFO] Found 2 sequence(s)
+  - Chain: 8hbj_1:A	191 (191 residues)
+  - Chain: 8hbj_1:H	125 (125 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8hbj_1_20260121_105012/job_8hbj_1_20260121_105012.json
+  - Job name: job_8hbj_1_20260121_105012
+  - Model seeds: [1]
+  - Number of chains: 2
+  - Chain IDs: 8hbj_1:A	191, 8hbj_1:H	125
+  ✓ Success
+
+Processing: 8hpk_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8hpk_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8hpk_0:A	390 (390 residues)
+  - Chain: 8hpk_0:H	117 (117 residues)
+  - Chain: 8hpk_0:L	108 (108 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8hpk_0_20260121_105012/job_8hpk_0_20260121_105012.json
+  - Job name: job_8hpk_0_20260121_105012
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8hpk_0:A	390, 8hpk_0:H	117, 8hpk_0:L	108
+  ✓ Success
+
+Processing: 8hrx_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8hrx_0.fasta
+[INFO] Found 4 sequence(s)
+  - Chain: 8hrx_0:B	47 (47 residues)
+  - Chain: 8hrx_0:A	302 (302 residues)
+  - Chain: 8hrx_0:H	118 (118 residues)
+  - Chain: 8hrx_0:L	107 (107 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8hrx_0_20260121_105013/job_8hrx_0_20260121_105013.json
+  - Job name: job_8hrx_0_20260121_105013
+  - Model seeds: [1]
+  - Number of chains: 4
+  - Chain IDs: 8hrx_0:B	47, 8hrx_0:A	302, 8hrx_0:H	118, 8hrx_0:L	107
+  ✓ Success
+
+Processing: 8i5l_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8i5l_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8i5l_0:A	309 (309 residues)
+  - Chain: 8i5l_0:H	120 (120 residues)
+  - Chain: 8i5l_0:L	109 (109 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8i5l_0_20260121_105013/job_8i5l_0_20260121_105013.json
+  - Job name: job_8i5l_0_20260121_105013
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8i5l_0:A	309, 8i5l_0:H	120, 8i5l_0:L	109
+  ✓ Success
+
+Processing: 8j1n_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8j1n_0.fasta
+[INFO] Found 2 sequence(s)
+  - Chain: 8j1n_0:A	290 (290 residues)
+  - Chain: 8j1n_0:H	121 (121 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8j1n_0_20260121_105013/job_8j1n_0_20260121_105013.json
+  - Job name: job_8j1n_0_20260121_105013
+  - Model seeds: [1]
+  - Number of chains: 2
+  - Chain IDs: 8j1n_0:A	290, 8j1n_0:H	121
+  ✓ Success
+
+Processing: 8j5j_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8j5j_0.fasta
+[INFO] Found 2 sequence(s)
+  - Chain: 8j5j_0:A	192 (192 residues)
+  - Chain: 8j5j_0:H	125 (125 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8j5j_0_20260121_105013/job_8j5j_0_20260121_105013.json
+  - Job name: job_8j5j_0_20260121_105013
+  - Model seeds: [1]
+  - Number of chains: 2
+  - Chain IDs: 8j5j_0:A	192, 8j5j_0:H	125
+  ✓ Success
+
+Processing: 8j80_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8j80_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8j80_0:A	290 (290 residues)
+  - Chain: 8j80_0:H	118 (118 residues)
+  - Chain: 8j80_0:L	111 (111 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8j80_0_20260121_105014/job_8j80_0_20260121_105014.json
+  - Job name: job_8j80_0_20260121_105014
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8j80_0:A	290, 8j80_0:H	118, 8j80_0:L	111
+  ✓ Success
+
+Processing: 8jen_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8jen_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8jen_0:I	106 (106 residues)
+  - Chain: 8jen_0:H	119 (119 residues)
+  - Chain: 8jen_0:L	107 (107 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8jen_0_20260121_105014/job_8jen_0_20260121_105014.json
+  - Job name: job_8jen_0_20260121_105014
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8jen_0:I	106, 8jen_0:H	119, 8jen_0:L	107
+  ✓ Success
+
+Processing: 8jeo_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8jeo_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8jeo_0:A	106 (106 residues)
+  - Chain: 8jeo_0:H	126 (126 residues)
+  - Chain: 8jeo_0:L	113 (113 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8jeo_0_20260121_105014/job_8jeo_0_20260121_105014.json
+  - Job name: job_8jeo_0_20260121_105014
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8jeo_0:A	106, 8jeo_0:H	126, 8jeo_0:L	113
+  ✓ Success
+
+Processing: 8ozb_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8ozb_0.fasta
+[INFO] Found 2 sequence(s)
+  - Chain: 8ozb_0:F	76 (76 residues)
+  - Chain: 8ozb_0:H	116 (116 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8ozb_0_20260121_105014/job_8ozb_0_20260121_105014.json
+  - Job name: job_8ozb_0_20260121_105014
+  - Model seeds: [1]
+  - Number of chains: 2
+  - Chain IDs: 8ozb_0:F	76, 8ozb_0:H	116
+  ✓ Success
+
+Processing: 8r8d_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8r8d_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8r8d_0:B	224 (224 residues)
+  - Chain: 8r8d_0:H	128 (128 residues)
+  - Chain: 8r8d_0:L	108 (108 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8r8d_0_20260121_105014/job_8r8d_0_20260121_105014.json
+  - Job name: job_8r8d_0_20260121_105014
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8r8d_0:B	224, 8r8d_0:H	128, 8r8d_0:L	108
+  ✓ Success
+
+Processing: 8scx_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8scx_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8scx_0:C	264 (264 residues)
+  - Chain: 8scx_0:H	117 (117 residues)
+  - Chain: 8scx_0:L	111 (111 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8scx_0_20260121_105015/job_8scx_0_20260121_105015.json
+  - Job name: job_8scx_0_20260121_105015
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8scx_0:C	264, 8scx_0:H	117, 8scx_0:L	111
+  ✓ Success
+
+Processing: 8st4_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8st4_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8st4_0:C	359 (359 residues)
+  - Chain: 8st4_0:H	118 (118 residues)
+  - Chain: 8st4_0:L	112 (112 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8st4_0_20260121_105015/job_8st4_0_20260121_105015.json
+  - Job name: job_8st4_0_20260121_105015
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8st4_0:C	359, 8st4_0:H	118, 8st4_0:L	112
+  ✓ Success
+
+Processing: 8szy_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8szy_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8szy_0:T	103 (103 residues)
+  - Chain: 8szy_0:H	117 (117 residues)
+  - Chain: 8szy_0:L	112 (112 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8szy_0_20260121_105015/job_8szy_0_20260121_105015.json
+  - Job name: job_8szy_0_20260121_105015
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8szy_0:T	103, 8szy_0:H	117, 8szy_0:L	112
+  ✓ Success
+
+Processing: 8szy_1.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8szy_1.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8szy_1:T	103 (103 residues)
+  - Chain: 8szy_1:H	129 (129 residues)
+  - Chain: 8szy_1:L	109 (109 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8szy_1_20260121_105015/job_8szy_1_20260121_105015.json
+  - Job name: job_8szy_1_20260121_105015
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8szy_1:T	103, 8szy_1:H	129, 8szy_1:L	109
+  ✓ Success
+
+Processing: 8t04_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8t04_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8t04_0:A	199 (199 residues)
+  - Chain: 8t04_0:H	120 (120 residues)
+  - Chain: 8t04_0:L	107 (107 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8t04_0_20260121_105016/job_8t04_0_20260121_105016.json
+  - Job name: job_8t04_0_20260121_105016
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8t04_0:A	199, 8t04_0:H	120, 8t04_0:L	107
+  ✓ Success
+
+Processing: 8tco_1.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8tco_1.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8tco_1:C	295 (295 residues)
+  - Chain: 8tco_1:H	128 (128 residues)
+  - Chain: 8tco_1:L	106 (106 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8tco_1_20260121_105016/job_8tco_1_20260121_105016.json
+  - Job name: job_8tco_1_20260121_105016
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8tco_1:C	295, 8tco_1:H	128, 8tco_1:L	106
+  ✓ Success
+
+Processing: 8tui_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8tui_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8tui_0:A	98 (98 residues)
+  - Chain: 8tui_0:H	123 (123 residues)
+  - Chain: 8tui_0:L	107 (107 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8tui_0_20260121_105016/job_8tui_0_20260121_105016.json
+  - Job name: job_8tui_0_20260121_105016
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8tui_0:A	98, 8tui_0:H	123, 8tui_0:L	107
+  ✓ Success
+
+Processing: 8x2l_0.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/8x2l_0.fasta
+[INFO] Found 3 sequence(s)
+  - Chain: 8x2l_0:B	525 (525 residues)
+  - Chain: 8x2l_0:H	119 (119 residues)
+  - Chain: 8x2l_0:L	107 (107 residues)
+
+[SUCCESS] Created job: ../../af_jobs_test_set/job_8x2l_0_20260121_105016/job_8x2l_0_20260121_105016.json
+  - Job name: job_8x2l_0_20260121_105016
+  - Model seeds: [1]
+  - Number of chains: 3
+  - Chain IDs: 8x2l_0:B	525, 8x2l_0:H	119, 8x2l_0:L	107
+  ✓ Success
+
+Processing: fastas.fasta
+[INFO] Parsing FASTA file: ../../TomerData/sabdab_test/fastas/fastas.fasta
+Error: No sequences found in FASTA file: ../../TomerData/sabdab_test/fastas/fastas.fasta
+  ✗ Failed
+
+==========================================
+Processing complete
+==========================================
+Total FASTA files: 71
+Successfully processed: 69
+Failed: 1
+==========================================
