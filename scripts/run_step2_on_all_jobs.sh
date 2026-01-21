@@ -102,6 +102,7 @@ while IFS= read -r -d '' json_file; do
     fi
     
     # Run step2 script
+    echo "running sbatch --killable --requeue $STEP2_SCRIPT $json_file $OUTPUT_DIR"
     if sbatch --killable --requeue "$STEP2_SCRIPT" "$json_file" "$OUTPUT_DIR"; then
         PROCESSED=$((PROCESSED + 1))
         echo "  ✓ Success"

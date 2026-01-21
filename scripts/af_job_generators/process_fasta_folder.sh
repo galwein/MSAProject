@@ -14,25 +14,30 @@ MODEL_SEEDS="1"
 OUTPUT_DIR=""
 FASTA_FOLDER=""
 EXCLUDE_IDS=""
+INCLUDE_ONLY=""
 
 # Function to display usage
 usage() {
     cat << EOF
-Usage: $0 -i <fasta_folder> -o <output_dir> [-s <seeds>] [-e <exclude_ids>]
+Usage: $0 -i <fasta_folder> -o <output_dir> [-s <seeds>] [-e <exclude_ids>] [--include-only <include_only>]
 
 Process all FASTA files in a folder and generate AlphaFold3 jobs.
 
 Required arguments:
-  -i <fasta_folder>    Folder containing FASTA files (*.fasta, *.fa, *.faa)
-  -o <output_dir>      Output directory for generated job files
+  -i <fasta_folder>       Folder containing FASTA files (*.fasta, *.fa, *.faa)
+  -o <output_dir>         Output directory for generated job files
 
 Optional arguments:
-  -s <seeds>           Model seeds (default: 1)
-                       Examples: "1" or "1 2 3" or "1 2 3 4 5"
-  -e <exclude_ids>     Chain IDs to exclude from jobs (space-separated)
-                       Sequences with names containing ':<id>' will be skipped
-                       Examples: "H L" will exclude chains like '7ox1_0:H' and '7ox1_0:L'
-  -h                   Display this help message
+  -s <seeds>              Model seeds (default: 1)
+                          Examples: "1" or "1 2 3" or "1 2 3 4 5"
+  -e <exclude_ids>        Chain IDs to exclude from jobs (space-separated)
+                          Sequences with names containing ':<id>' will be skipped
+                          Examples: "H L" will exclude chains like '7ox1_0:H' and '7ox1_0:L'
+  --include-only <ids>    Chain IDs to include in jobs (space-separated)
+                          Only sequences matching these IDs will be included
+                          Examples: "H L" will only include chains like '7ox1_0:H' and '7ox1_0:L'
+                          Takes precedence over -e (exclude_ids)
+  -h                      Display this help message
 
 Examples:
   # Process all FASTA files with default seed (1)
@@ -44,38 +49,46 @@ Examples:
   # Exclude specific chain IDs (e.g., heavy and light chains)
   $0 -i /path/to/fasta_files -o /path/to/output -e "H L"
 
+  # Include only specific chain IDs (e.g., antibodies only)
+  $0 -i /path/to/fasta_files -o /path/to/output --include-only "H L"
+
 EOF
     exit 1
 }
 
 # Parse command line arguments
-while getopts "i:o:s:e:h" opt; do
-    case $opt in
-        i)
-            FASTA_FOLDER="$OPTARG"
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        -i)
+            FASTA_FOLDER="$2"
+            shift 2
             ;;
-        o)
-            OUTPUT_DIR="$OPTARG"
+        -o)
+            OUTPUT_DIR="$2"
+            shift 2
             ;;
-        s)
-            MODEL_SEEDS="$OPTARG"
+        -s)
+            MODEL_SEEDS="$2"
+            shift 2
             ;;
-        e)
-            EXCLUDE_IDS="$OPTARG"
+        -e)
+            EXCLUDE_IDS="$2"
+            shift 2
             ;;
-        h)
+        --include-only)
+            INCLUDE_ONLY="$2"
+            shift 2
+            ;;
+        -h|--help)
             usage
             ;;
-        \?)
-            echo "Invalid option: -$OPTARG" >&2
-            usage
-            ;;
-        :)
-            echo "Option -$OPTARG requires an argument." >&2
+        *)
+            echo "Error: Unknown option: $1" >&2
             usage
             ;;
     esac
 done
+
 
 # Validate required arguments
 if [ -z "$FASTA_FOLDER" ] || [ -z "$OUTPUT_DIR" ]; then
@@ -96,8 +109,6 @@ if [ ! -f "$JOB_GENERATOR" ]; then
     exit 1
 fi
 
-# Make sure job generator is executable
-chmod +x "$JOB_GENERATOR"
 
 # Create output directory
 mkdir -p "$OUTPUT_DIR"
@@ -108,13 +119,18 @@ SEEDS_ARRAY=($MODEL_SEEDS)
 # Convert exclude_ids string to array for Python script
 EXCLUDE_IDS_ARRAY=($EXCLUDE_IDS)
 
+# Convert include_only string to array for Python script
+INCLUDE_ONLY_ARRAY=($INCLUDE_ONLY)
+
 echo "=========================================="
 echo "FASTA Folder Job Generator"
 echo "=========================================="
 echo "Input folder:  $FASTA_FOLDER"
 echo "Output folder: $OUTPUT_DIR"
 echo "Model seeds:   $MODEL_SEEDS"
-if [ -n "$EXCLUDE_IDS" ]; then
+if [ -n "$INCLUDE_ONLY" ]; then
+    echo "Include only:  $INCLUDE_ONLY"
+elif [ -n "$EXCLUDE_IDS" ]; then
     echo "Exclude IDs:   $EXCLUDE_IDS"
 fi
 echo "=========================================="
@@ -145,9 +161,11 @@ for fasta_file in "$FASTA_FOLDER"/*.{fasta,fa,faa}; do
     
     echo "Processing: $(basename "$fasta_file")"
     
-    # Build command with optional exclude_ids parameter
+    # Build command with optional include_only or exclude_ids parameter
     CMD="python3 \"$JOB_GENERATOR\" \"$fasta_file\" \"$OUTPUT_DIR\" --model_seeds ${SEEDS_ARRAY[@]}"
-    if [ -n "$EXCLUDE_IDS" ]; then
+    if [ -n "$INCLUDE_ONLY" ]; then
+        CMD="$CMD --include-only ${INCLUDE_ONLY_ARRAY[@]}"
+    elif [ -n "$EXCLUDE_IDS" ]; then
         CMD="$CMD --exclude_ids ${EXCLUDE_IDS_ARRAY[@]}"
     fi
     
