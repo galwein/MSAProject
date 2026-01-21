@@ -13,11 +13,12 @@ JOB_GENERATOR="${SCRIPT_DIR}/job_generator_from_fasta.py"
 MODEL_SEEDS="1"
 OUTPUT_DIR=""
 FASTA_FOLDER=""
+EXCLUDE_IDS=""
 
 # Function to display usage
 usage() {
     cat << EOF
-Usage: $0 -i <fasta_folder> -o <output_dir> [-s <seeds>]
+Usage: $0 -i <fasta_folder> -o <output_dir> [-s <seeds>] [-e <exclude_ids>]
 
 Process all FASTA files in a folder and generate AlphaFold3 jobs.
 
@@ -28,6 +29,9 @@ Required arguments:
 Optional arguments:
   -s <seeds>           Model seeds (default: 1)
                        Examples: "1" or "1 2 3" or "1 2 3 4 5"
+  -e <exclude_ids>     Chain IDs to exclude from jobs (space-separated)
+                       Sequences with names containing ':<id>' will be skipped
+                       Examples: "H L" will exclude chains like '7ox1_0:H' and '7ox1_0:L'
   -h                   Display this help message
 
 Examples:
@@ -37,12 +41,15 @@ Examples:
   # Process with multiple seeds
   $0 -i /path/to/fasta_files -o /path/to/output -s "1 2 3 4 5"
 
+  # Exclude specific chain IDs (e.g., heavy and light chains)
+  $0 -i /path/to/fasta_files -o /path/to/output -e "H L"
+
 EOF
     exit 1
 }
 
 # Parse command line arguments
-while getopts "i:o:s:h" opt; do
+while getopts "i:o:s:e:h" opt; do
     case $opt in
         i)
             FASTA_FOLDER="$OPTARG"
@@ -52,6 +59,9 @@ while getopts "i:o:s:h" opt; do
             ;;
         s)
             MODEL_SEEDS="$OPTARG"
+            ;;
+        e)
+            EXCLUDE_IDS="$OPTARG"
             ;;
         h)
             usage
@@ -95,12 +105,18 @@ mkdir -p "$OUTPUT_DIR"
 # Convert seeds string to array for Python script
 SEEDS_ARRAY=($MODEL_SEEDS)
 
+# Convert exclude_ids string to array for Python script
+EXCLUDE_IDS_ARRAY=($EXCLUDE_IDS)
+
 echo "=========================================="
 echo "FASTA Folder Job Generator"
 echo "=========================================="
 echo "Input folder:  $FASTA_FOLDER"
 echo "Output folder: $OUTPUT_DIR"
 echo "Model seeds:   $MODEL_SEEDS"
+if [ -n "$EXCLUDE_IDS" ]; then
+    echo "Exclude IDs:   $EXCLUDE_IDS"
+fi
 echo "=========================================="
 echo ""
 
@@ -129,8 +145,14 @@ for fasta_file in "$FASTA_FOLDER"/*.{fasta,fa,faa}; do
     
     echo "Processing: $(basename "$fasta_file")"
     
+    # Build command with optional exclude_ids parameter
+    CMD="python3 \"$JOB_GENERATOR\" \"$fasta_file\" \"$OUTPUT_DIR\" --model_seeds ${SEEDS_ARRAY[@]}"
+    if [ -n "$EXCLUDE_IDS" ]; then
+        CMD="$CMD --exclude_ids ${EXCLUDE_IDS_ARRAY[@]}"
+    fi
+    
     # Run job generator
-    if python3 "$JOB_GENERATOR" "$fasta_file" "$OUTPUT_DIR" --model_seeds ${SEEDS_ARRAY[@]}; then
+    if eval $CMD; then
         PROCESSED=$((PROCESSED + 1))
         echo "  ✓ Success"
     else

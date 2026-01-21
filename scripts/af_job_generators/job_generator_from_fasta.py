@@ -28,11 +28,24 @@ Note: Chain IDs will be the sequence names from the FASTA file (e.g., SequenceNa
 """
 
 
-def parse_fasta(fasta_path):
-    """Parse a FASTA file and return a list of (name, sequence) tuples."""
+def parse_fasta(fasta_path, exclude_ids=None):
+    """
+    Parse a FASTA file and return a list of (name, sequence) tuples.
+    
+    Args:
+        fasta_path: Path to the FASTA file
+        exclude_ids: Optional list of chain IDs to exclude. The function will
+                     check if any excluded ID appears in the sequence name.
+                     For example, if exclude_ids=['H', 'L'], it will skip
+                     sequences with names like '7ox1_0:H' or '7ox1_0:L'.
+    
+    Returns:
+        List of (name, sequence) tuples for non-excluded sequences
+    """
     sequences = []
     current_name = None
     current_seq = []
+    exclude_ids = exclude_ids or []
     
     with open(fasta_path, 'r', encoding='utf-8') as f:
         for line in f:
@@ -62,6 +75,23 @@ def parse_fasta(fasta_path):
     
     if not sequences:
         raise ValueError(f"No sequences found in FASTA file: {fasta_path}")
+    
+    # Filter out excluded sequences
+    if exclude_ids:
+        original_count = len(sequences)
+        sequences = [
+            (name, seq) for name, seq in sequences
+            if not any(f":{exc_id}" in name for exc_id in exclude_ids)
+        ]
+        excluded_count = original_count - len(sequences)
+        if excluded_count > 0:
+            print(f"[INFO] Excluded {excluded_count} sequence(s) based on exclude_ids: {exclude_ids}")
+    
+    if not sequences:
+        raise ValueError(
+            f"No sequences remaining after exclusion. "
+            f"All sequences matched exclude_ids: {exclude_ids}"
+        )
     
     return sequences
 
@@ -106,6 +136,17 @@ def main():
         default=[1],
         help="List of model seeds to use (default: [1]).",
     )
+    parser.add_argument(
+        "--exclude_ids",
+        type=str,
+        nargs="+",
+        default=None,
+        help=(
+            "List of chain IDs to exclude from the job. "
+            "Sequences with names containing ':<id>' will be skipped. "
+            "Example: --exclude_ids H L will exclude sequences like '7ox1_0:H' and '7ox1_0:L'."
+        ),
+    )
 
     args = parser.parse_args()
 
@@ -116,7 +157,9 @@ def main():
 
         # Parse FASTA file
         print(f"[INFO] Parsing FASTA file: {args.fasta_file}")
-        sequences = parse_fasta(args.fasta_file)
+        if args.exclude_ids:
+            print(f"[INFO] Excluding chain IDs: {args.exclude_ids}")
+        sequences = parse_fasta(args.fasta_file, exclude_ids=args.exclude_ids)
         print(f"[INFO] Found {len(sequences)} sequence(s)")
 
         # Create output directory
