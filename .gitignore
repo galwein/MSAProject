@@ -155,3 +155,6 @@ Desktop.ini
 # Linux
 *~
 .directory
+
+# Cursor agent state (machine-specific, not portable)
+.cursor/hooks/state/

@@ -167,6 +167,7 @@ def run_search(
     sensitivity: float,
     coverage: float,
     identity: float,
+    cov_mode: int = 2,
 ) -> None:
     tmp.mkdir(parents=True, exist_ok=True)
     query_db = str(tmp / "query_db")
@@ -177,7 +178,7 @@ def run_search(
         query_db, db, result_db, str(tmp),
         "-s", str(sensitivity),
         "--min-seq-id", str(identity),
-        "--cov-mode", "1",
+        "--cov-mode", str(cov_mode),
         "-c", str(coverage),
     ]
     result = subprocess.run(search_cmd, capture_output=True, text=True)
@@ -327,6 +328,7 @@ def write_report(
     sensitivity: float,
     coverage: float,
     identity: float,
+    cov_mode: int = 2,
 ) -> None:
     cdr3_ids = set(cdr3_hits)
     fullseq_ids = set(fullseq_hits)
@@ -340,6 +342,7 @@ def write_report(
         "=" * 70,
         f"Query CDR3      : {cdr3_query}",
         f"Sensitivity     : {sensitivity}",
+        f"Coverage mode   : {cov_mode}  (0=bidirectional, 1=target, 2=query)",
         f"Query coverage  : {coverage}",
         f"Min identity    : {identity}",
         "",
@@ -447,6 +450,17 @@ def main() -> int:
     parser.add_argument("--sensitivity", type=float, default=7.5)
     parser.add_argument("--coverage",    type=float, default=0.8)
     parser.add_argument("--identity",    type=float, default=0.0)
+    parser.add_argument(
+        "--cov-mode", type=int, default=2,
+        choices=[0, 1, 2],
+        help=(
+            "MMseqs2 coverage mode: "
+            "0=bidirectional (max of query/target cov), "
+            "1=target cov (fraction of TARGET covered — wrong for short query vs long DB), "
+            "2=query cov (fraction of QUERY covered — correct for CDR3 query vs full-seq DB). "
+            "Default: 2."
+        ),
+    )
 
     args = parser.parse_args()
 
@@ -490,6 +504,7 @@ def main() -> int:
         sensitivity=args.sensitivity,
         coverage=args.coverage,
         identity=args.identity,
+        cov_mode=args.cov_mode,
     )
     cdr3_hits_raw = parse_hits_tsv(cdr3_hits_tsv)
     print(f"  CDR3 DB: {len(cdr3_hits_raw)} hits", file=sys.stderr)
@@ -507,6 +522,7 @@ def main() -> int:
         sensitivity=args.sensitivity,
         coverage=args.coverage,
         identity=args.identity,
+        cov_mode=args.cov_mode,
     )
     fullseq_hits_raw = parse_hits_tsv(fullseq_hits_tsv)
     print(f"  Full-seq DB: {len(fullseq_hits_raw)} hits", file=sys.stderr)
@@ -552,6 +568,7 @@ def main() -> int:
         sensitivity=args.sensitivity,
         coverage=args.coverage,
         identity=args.identity,
+        cov_mode=args.cov_mode,
     )
     return 0
 
