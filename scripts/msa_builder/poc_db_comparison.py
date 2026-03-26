@@ -5,8 +5,10 @@ poc_db_comparison.py
 Proof-of-concept: compare CDR3 search results between the existing CDR3-only DB
 and a newly built full-sequence VH DB, both queried with the same CDR3 sequence.
 
-Also runs mmseqs result2msa on the full-seq DB hits to assess whether it can
-produce a usable full-length A3M for AlphaFold3 — without needing mafft.
+Step [3/3] builds a full-length VH A3M from CDR3 DB hits: for each hit the source
+CSV row is looked up via the CDR3 mapping, the full VH sequence is reconstructed
+from AIRR region columns, and mafft --keeplength is used to produce an A3M suitable
+for AlphaFold3 unpairedMsa injection.
 
 Usage
 -----
@@ -32,7 +34,8 @@ Output
 - poc_workdir/report.txt          human-readable comparison report
 - poc_workdir/cdr3_hits.tsv       raw convertalis output for CDR3 DB
 - poc_workdir/fullseq_hits.tsv    raw convertalis output for full-seq DB
-- poc_workdir/result2msa.a3m      A3M from mmseqs result2msa (full-seq DB)
+- poc_workdir/hits_full_vh.fasta  full-length VH sequences for CDR3 hits (query first)
+- poc_workdir/hits_full_vh.a3m    mafft A3M of full-length VH sequences
 - poc_workdir/fullseq_db*         the newly built full-seq MMseqs2 DB
 """
 
@@ -40,12 +43,17 @@ import argparse
 import csv as csv_module
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 csv_module.field_size_limit(sys.maxsize)
+
+# Allow overriding the mmseqs binary via environment variable (useful on
+# heterogeneous clusters where the default binary may use unsupported SIMD).
+MMSEQS = os.environ.get("MMSEQS", "mmseqs")
 
 # Required for a valid full-length sequence; fwr4_aa is intentionally excluded
 # from REQUIRED_REGION_COLS because it is frequently absent in OAS data.
@@ -139,7 +147,7 @@ def build_fullseq_db(csv_files: list[str], workdir: Path) -> tuple[str, str]:
     )
 
     db_prefix = str(workdir / "fullseq_db")
-    subprocess.run(["mmseqs", "createdb", str(fasta_path), db_prefix], check=True)
+    subprocess.run([MMSEQS, "createdb", str(fasta_path), db_prefix], check=True)
 
     mapping_path = str(workdir / "fullseq_mapping.json")
     with open(mapping_path, "w", encoding="utf-8") as f:
@@ -168,18 +176,27 @@ def run_search(
     coverage: float,
     identity: float,
     cov_mode: int = 2,
+    evalue: float = 100.0,
+    max_seqs: int = 10000,
 ) -> None:
-    tmp.mkdir(parents=True, exist_ok=True)
+    if tmp.exists():
+        shutil.rmtree(tmp)
+    tmp.mkdir(parents=True)
+    # Remove any stale result DB files so MMseqs2 doesn't refuse to overwrite them
+    for stale in Path(result_db).parent.glob(Path(result_db).name + "*"):
+        stale.unlink(missing_ok=True)
     query_db = str(tmp / "query_db")
-    subprocess.run(["mmseqs", "createdb", str(query_fasta), query_db], check=True, capture_output=True)
+    subprocess.run([MMSEQS, "createdb", str(query_fasta), query_db], check=True, capture_output=True)
 
     search_cmd = [
-        "mmseqs", "search",
+        MMSEQS, "search",
         query_db, db, result_db, str(tmp),
         "-s", str(sensitivity),
         "--min-seq-id", str(identity),
         "--cov-mode", str(cov_mode),
         "-c", str(coverage),
+        "-e", str(evalue),
+        "--max-seqs", str(max_seqs),
     ]
     result = subprocess.run(search_cmd, capture_output=True, text=True)
     if result.returncode != 0:
@@ -187,14 +204,19 @@ def run_search(
         raise subprocess.CalledProcessError(result.returncode, search_cmd)
 
     subprocess.run(
-        ["mmseqs", "convertalis", query_db, db, result_db, str(hits_tsv),
-         "--format-output", "query,target,pident,qcov,tcov,evalue,bits"],
+        [MMSEQS, "convertalis", query_db, db, result_db, str(hits_tsv),
+         "--format-output", "query,target,pident,qcov,tcov,evalue,bits,tstart,tend,tseq"],
         check=True, capture_output=True,
     )
 
 
 def parse_hits_tsv(tsv_path: Path) -> dict[str, dict]:
-    """Returns {target_id: {pident, qcov, tcov, evalue, bits}}."""
+    """Returns {target_id: {pident, qcov, tcov, evalue, bits, tseq, tstart, tend}}.
+
+    Format: query, target, pident, qcov, tcov, evalue, bits, tstart, tend, tseq
+    tstart/tend are 1-indexed per MMseqs2 convention; tseq[tstart-1:tend] is the
+    aligned region — i.e. the CDR3 portion when searching against a full-seq DB.
+    """
     hits = {}
     if not tsv_path.exists() or tsv_path.stat().st_size == 0:
         return hits
@@ -204,12 +226,19 @@ def parse_hits_tsv(tsv_path: Path) -> dict[str, dict]:
             if len(parts) < 7:
                 continue
             target = parts[1]
+            tstart = int(parts[7])  if len(parts) > 7 else 0
+            tend   = int(parts[8])  if len(parts) > 8 else 0
+            tseq   = parts[9]       if len(parts) > 9 else ""
+            # Extract the aligned region (CDR3 portion for full-seq targets)
+            aligned_region = tseq[tstart - 1:tend] if tseq and tstart > 0 else tseq
             hits[target] = {
-                "pident": float(parts[2]),
-                "qcov":   float(parts[3]),
-                "tcov":   float(parts[4]),
-                "evalue": float(parts[5]),
-                "bits":   float(parts[6]),
+                "pident":         float(parts[2]),
+                "qcov":           float(parts[3]),
+                "tcov":           float(parts[4]),
+                "evalue":         float(parts[5]),
+                "bits":           float(parts[6]),
+                "tseq":           tseq,
+                "aligned_region": aligned_region,
             }
     return hits
 
@@ -226,7 +255,7 @@ def run_result2msa(
 ) -> bool:
     """Run mmseqs result2msa and write A3M to output_a3m."""
     cmd = [
-        "mmseqs", "result2msa",
+        MMSEQS, "result2msa",
         query_db, target_db, result_db, str(output_a3m),
         "--msa-format-mode", "3",  # A3M with full target sequences
     ]
@@ -241,9 +270,161 @@ def run_result2msa(
 
 def convert_msa_db_to_a3m(msa_db: str, output_a3m: Path) -> bool:
     """Convert MMseqs2 MSA result DB to plain A3M file."""
-    cmd = ["mmseqs", "convert2fasta", msa_db, str(output_a3m)]
+    cmd = [MMSEQS, "convert2fasta", msa_db, str(output_a3m)]
     result = subprocess.run(cmd, capture_output=True, text=True)
     return result.returncode == 0
+
+
+# ---------------------------------------------------------------------------
+# Full-VH A3M builder (replaces result2msa for step [3/3])
+# ---------------------------------------------------------------------------
+
+def _parse_fasta_str(fasta_str: str) -> list[tuple[str, str]]:
+    records: list[tuple[str, str]] = []
+    current_header: str | None = None
+    current_parts: list[str] = []
+    for line in fasta_str.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        if line.startswith(">"):
+            if current_header is not None:
+                records.append((current_header, "".join(current_parts)))
+            current_header = line[1:]
+            current_parts = []
+        else:
+            current_parts.append(line)
+    if current_header is not None:
+        records.append((current_header, "".join(current_parts)))
+    return records
+
+
+def _fasta_to_a3m(records: list[tuple[str, str]]) -> str:
+    """Convert mafft --keeplength aligned FASTA to A3M format.
+
+    Query columns (query has a residue): emit residue or '-' (deletion).
+    Insertion columns (query has '-'): emit lowercase residue or skip gap.
+    """
+    if not records:
+        return ""
+    query_header, query_seq = records[0]
+    lines: list[str] = [f">{query_header}", query_seq.replace("-", "").upper()]
+    query_positions = [c != "-" for c in query_seq]
+    for header, seq in records[1:]:
+        if len(seq) != len(query_seq):
+            print(
+                f"  WARNING: alignment width mismatch for {header} "
+                f"({len(seq)} vs {len(query_seq)}), skipping.",
+                file=sys.stderr,
+            )
+            continue
+        a3m_chars: list[str] = []
+        for is_query_col, h_char in zip(query_positions, seq):
+            if is_query_col:
+                a3m_chars.append("-" if h_char == "-" else h_char.upper())
+            else:
+                if h_char != "-":
+                    a3m_chars.append(h_char.lower())
+        lines += [f">{header}", "".join(a3m_chars)]
+    return "\n".join(lines) + "\n"
+
+
+def build_full_vh_a3m(
+    cdr3_hits: dict,
+    cdr3_mapping: dict,
+    cdr3_query: str,
+    fasta_out: Path,
+    a3m_out: Path,
+    threads: int = 4,
+) -> bool:
+    """Build a full-length VH A3M from CDR3 DB hits.
+
+    For each hit, the source CSV row is resolved via cdr3_mapping
+    (which stores file + row_index for every internal seq_N ID).
+    Full VH sequences are reconstructed from AIRR region columns,
+    deduplicated, and aligned with mafft --keeplength.
+
+    Returns True if the A3M was successfully written.
+    """
+    if not cdr3_hits:
+        print("  No CDR3 hits — skipping full-VH A3M generation.", file=sys.stderr)
+        return False
+
+    try:
+        subprocess.run(["mafft", "--version"], capture_output=True, check=True)
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        print("  WARNING: mafft not found — skipping full-VH A3M generation.", file=sys.stderr)
+        return False
+
+    # Group hits by source CSV file to minimise repeated file I/O
+    from collections import defaultdict
+    file_to_hits: dict[str, dict[int, str]] = defaultdict(dict)  # file → {row_idx: internal_id}
+    for internal_id in cdr3_hits:
+        entry = cdr3_mapping.get(internal_id)
+        if not entry:
+            continue
+        file_to_hits[str(entry["file"])][int(entry["row_index"])] = internal_id
+
+    records: list[tuple[str, str]] = []
+    seen_seqs: set[str] = set()
+
+    for csv_file, row_id_map in file_to_hits.items():
+        max_needed = max(row_id_map)
+        try:
+            with CsvDictReader(csv_file) as reader:
+                for i, row in enumerate(reader):
+                    if i in row_id_map:
+                        full_seq = reconstruct_full_seq(row)
+                        if full_seq and full_seq not in seen_seqs:
+                            seen_seqs.add(full_seq)
+                            seq_id = str(row.get("sequence_id", row_id_map[i]))
+                            records.append((seq_id, full_seq))
+                    if i >= max_needed:
+                        break
+        except Exception as e:
+            print(f"  WARNING: could not read {csv_file}: {e}", file=sys.stderr)
+
+    if not records:
+        print("  No full-VH sequences could be reconstructed from CDR3 hits.", file=sys.stderr)
+        return False
+
+    print(
+        f"  Reconstructed {len(records)} unique full-VH sequences from CDR3 hits.",
+        file=sys.stderr,
+    )
+
+    # Write FASTA — query is the first record (required by mafft --keeplength / A3M convention)
+    with open(fasta_out, "w", encoding="utf-8") as f:
+        f.write(f">query_cdr3\n{cdr3_query}\n")
+        for header, seq in records:
+            f.write(f">{header}\n{seq}\n")
+
+    n_seqs = len(records) + 1
+    if n_seqs == 1:
+        print("  Only the query — writing trivial A3M.", file=sys.stderr)
+        aligned_records = [("query_cdr3", cdr3_query)]
+    else:
+        print(f"  Running mafft on {n_seqs} sequences ...", file=sys.stderr)
+        try:
+            result = subprocess.run(
+                ["mafft", "--quiet", "--reorder", "--keeplength",
+                 "--thread", str(threads), str(fasta_out)],
+                stdout=subprocess.PIPE,
+                text=True,
+                check=True,
+            )
+        except subprocess.CalledProcessError as e:
+            print(f"  WARNING: mafft failed: {e}", file=sys.stderr)
+            return False
+        aligned_records = _parse_fasta_str(result.stdout)
+        print(f"  mafft returned {len(aligned_records)} aligned sequences.", file=sys.stderr)
+
+    a3m_content = _fasta_to_a3m(aligned_records)
+    with open(a3m_out, "w", encoding="utf-8") as f:
+        f.write(a3m_content)
+
+    print(f"  Full-VH A3M written: {a3m_out}", file=sys.stderr)
+    return True
 
 
 # ---------------------------------------------------------------------------
@@ -329,12 +510,16 @@ def write_report(
     coverage: float,
     identity: float,
     cov_mode: int = 2,
+    evalue: float = 100.0,
+    max_seqs: int = 10000,
 ) -> None:
-    cdr3_ids = set(cdr3_hits)
-    fullseq_ids = set(fullseq_hits)
-    both = cdr3_ids & fullseq_ids
-    only_cdr3 = cdr3_ids - fullseq_ids
-    only_fullseq = fullseq_ids - cdr3_ids
+    # Sequence-based overlap: CDR3 DB tseq IS the CDR3;
+    # full-seq DB aligned_region is the CDR3 portion sliced by tstart/tend.
+    cdr3_seqs    = {v["tseq"]           for v in cdr3_hits.values()   if v.get("tseq")}
+    fullseq_seqs = {v["aligned_region"] for v in fullseq_hits.values() if v.get("aligned_region")}
+    seqs_in_both      = cdr3_seqs & fullseq_seqs
+    seqs_only_cdr3    = cdr3_seqs - fullseq_seqs
+    seqs_only_fullseq = fullseq_seqs - cdr3_seqs
 
     lines = [
         "=" * 70,
@@ -345,15 +530,19 @@ def write_report(
         f"Coverage mode   : {cov_mode}  (0=bidirectional, 1=target, 2=query)",
         f"Query coverage  : {coverage}",
         f"Min identity    : {identity}",
+        f"E-value cutoff  : {evalue}",
+        f"Max seqs        : {max_seqs}",
         "",
         "─" * 70,
         "HIT COUNTS",
         "─" * 70,
-        f"  CDR3 DB hits       : {len(cdr3_ids)}",
-        f"  Full-seq DB hits   : {len(fullseq_ids)}",
-        f"  In both DBs        : {len(both)} ({100*len(both)/max(len(cdr3_ids),1):.1f}% of CDR3 hits)",
-        f"  Only in CDR3 DB    : {len(only_cdr3)}",
-        f"  Only in full-seq DB: {len(only_fullseq)}",
+        f"  CDR3 DB hits       : {len(cdr3_hits)}",
+        f"  Full-seq DB hits   : {len(fullseq_hits)}",
+        "",
+        "  Sequence-based overlap (CDR3 DB tseq vs full-seq DB aligned region):",
+        f"  In both DBs        : {len(seqs_in_both)} ({100*len(seqs_in_both)/max(len(cdr3_seqs),1):.1f}% of CDR3 DB sequences)",
+        f"  Only in CDR3 DB    : {len(seqs_only_cdr3)}",
+        f"  Only in full-seq DB: {len(seqs_only_fullseq)}",
         "",
         "─" * 70,
         "SCORE DISTRIBUTIONS  (pident = % identity over aligned CDR3 region)",
@@ -370,23 +559,27 @@ def write_report(
         s = score_stats(fullseq_hits, field)
         lines.append(f"    {field:8s}: n={s['n']}  min={s['min']}  max={s['max']}  mean={s['mean']}")
 
-    # Score agreement for shared hits
-    if both:
-        pid_diffs = [abs(cdr3_hits[i]["pident"] - fullseq_hits[i]["pident"]) for i in both]
-        lines += [
-            "",
-            f"  Shared hits — pident difference (CDR3 DB vs full-seq DB):",
-            f"    max diff: {max(pid_diffs):.4f}   mean diff: {sum(pid_diffs)/len(pid_diffs):.4f}",
-        ]
-        if max(pid_diffs) < 0.02:
-            lines.append("  ✓ Identity scores are essentially IDENTICAL across both DBs.")
-        else:
-            lines.append("  ✗ Identity scores DIFFER — borderline hits may not agree.")
+    # Score agreement for shared sequences
+    if seqs_in_both:
+        cdr3_by_seq    = {v["tseq"]:           v["pident"] for v in cdr3_hits.values()   if v.get("tseq")}
+        fullseq_by_seq = {v["aligned_region"]: v["pident"] for v in fullseq_hits.values() if v.get("aligned_region")}
+        pid_diffs = [abs(cdr3_by_seq[s] - fullseq_by_seq[s]) for s in seqs_in_both
+                     if s in cdr3_by_seq and s in fullseq_by_seq]
+        if pid_diffs:
+            lines += [
+                "",
+                f"  Shared sequences — pident difference (CDR3 DB vs full-seq DB):",
+                f"    max diff: {max(pid_diffs):.4f}   mean diff: {sum(pid_diffs)/len(pid_diffs):.4f}",
+            ]
+            if max(pid_diffs) < 0.02:
+                lines.append("  ✓ Identity scores are essentially IDENTICAL across both DBs.")
+            else:
+                lines.append("  ✗ Identity scores DIFFER — borderline hits may not agree.")
 
     lines += [
         "",
         "─" * 70,
-        "result2msa A3M ANALYSIS (full-seq DB)",
+        "MAFFT A3M ANALYSIS (full-length VH sequences from CDR3 DB hits)",
         "─" * 70,
         a3m_summary(a3m_path),
         "",
@@ -395,15 +588,16 @@ def write_report(
         "=" * 70,
     ]
 
-    if len(both) >= 0.9 * max(len(cdr3_ids), 1) and (not pid_diffs or max(pid_diffs) < 0.02):
+    overlap_frac = len(seqs_in_both) / max(len(fullseq_seqs), 1)
+    if overlap_frac >= 0.9:
         lines.append(
-            "  Hit sets largely AGREE between DBs. Switching to full-seq DB is safe.\n"
-            "  Check A3M analysis above to decide if result2msa replaces mafft."
+            "  ✓ Full-seq DB sequences are largely a SUBSET of CDR3 DB sequences (≥90% overlap).\n"
+            "  CDR3 DB finds more hits; full-seq DB is a stricter subset. Design A confirmed."
         )
     else:
         lines.append(
-            "  Hit sets DIFFER. Investigate before switching DB design.\n"
-            "  Consider adjusting sensitivity / coverage thresholds."
+            f"  Full-seq DB sequences overlap {100*overlap_frac:.1f}% with CDR3 DB sequences.\n"
+            "  Consider adjusting sensitivity / coverage thresholds if higher overlap is expected."
         )
 
     report = "\n".join(lines)
@@ -448,8 +642,15 @@ def main() -> int:
 
     # Search params
     parser.add_argument("--sensitivity", type=float, default=7.5)
-    parser.add_argument("--coverage",    type=float, default=0.8)
+    parser.add_argument("--coverage",    type=float, default=0.0)
     parser.add_argument("--identity",    type=float, default=0.0)
+    parser.add_argument("--evalue",      type=float, default=100.0,
+                        help="E-value cutoff for MMseqs2 search. Default: 100.0 (permissive). "
+                             "CDR3-vs-full-seq hits typically have e-values of 25–100 due to short "
+                             "alignment length — the default MMseqs2 cutoff (0.001) silently drops all of them.")
+    parser.add_argument("--max-seqs",   type=int,   default=10000,
+                        help="Max hits per query from the prefilter (--max-seqs in MMseqs2). "
+                             "Default: 10000. Increase if the DB is very large.")
     parser.add_argument(
         "--cov-mode", type=int, default=2,
         choices=[0, 1, 2],
@@ -505,6 +706,8 @@ def main() -> int:
         coverage=args.coverage,
         identity=args.identity,
         cov_mode=args.cov_mode,
+        evalue=args.evalue,
+        max_seqs=args.max_seqs,
     )
     cdr3_hits_raw = parse_hits_tsv(cdr3_hits_tsv)
     print(f"  CDR3 DB: {len(cdr3_hits_raw)} hits", file=sys.stderr)
@@ -523,6 +726,8 @@ def main() -> int:
         coverage=args.coverage,
         identity=args.identity,
         cov_mode=args.cov_mode,
+        evalue=args.evalue,
+        max_seqs=args.max_seqs,
     )
     fullseq_hits_raw = parse_hits_tsv(fullseq_hits_tsv)
     print(f"  Full-seq DB: {len(fullseq_hits_raw)} hits", file=sys.stderr)
@@ -534,29 +739,18 @@ def main() -> int:
     # in the mapping. Use internal IDs as-is for the hit-set comparison.
     cdr3_hits = cdr3_hits_raw
 
-    # ── result2msa ───────────────────────────────────────────────────────────
-    print("\n[3/3] Running result2msa on full-seq hits ...", file=sys.stderr)
-    msa_db = str(workdir / "fullseq_msa_db")
-    a3m_path = workdir / "result2msa.a3m"
-    fullseq_query_db = str(workdir / "fullseq_tmp" / "query_db")
+    # ── Build full-VH A3M from CDR3 hits via CSV lookup + mafft ─────────────
+    print("\n[3/3] Building full-VH A3M from CDR3 DB hits ...", file=sys.stderr)
+    fasta_path = workdir / "hits_full_vh.fasta"
+    a3m_path   = workdir / "hits_full_vh.a3m"
 
-    msa_ok = run_result2msa(
-        query_db=fullseq_query_db,
-        target_db=fullseq_db,
-        result_db=fullseq_result_db,
-        output_a3m=Path(msa_db),
+    build_full_vh_a3m(
+        cdr3_hits=cdr3_hits,
+        cdr3_mapping=cdr3_mapping_raw,
+        cdr3_query=args.cdr3_query,
+        fasta_out=fasta_path,
+        a3m_out=a3m_path,
     )
-
-    if msa_ok:
-        # result2msa writes an MMseqs2 DB; convert to FASTA/A3M
-        converted = convert_msa_db_to_a3m(msa_db, a3m_path)
-        if not converted:
-            # Some MMseqs2 versions write plain A3M directly with --msa-format-mode 3
-            if Path(msa_db).exists() and Path(msa_db).stat().st_size > 0:
-                import shutil
-                shutil.copy(msa_db, a3m_path)
-    else:
-        print("  result2msa failed or produced no output.", file=sys.stderr)
 
     # ── Report ───────────────────────────────────────────────────────────────
     write_report(
@@ -569,6 +763,8 @@ def main() -> int:
         coverage=args.coverage,
         identity=args.identity,
         cov_mode=args.cov_mode,
+        evalue=args.evalue,
+        max_seqs=args.max_seqs,
     )
     return 0
 

@@ -1,0 +1,159 @@
+#!/bin/bash
+#SBATCH --job-name=msa_pipeline
+#SBATCH --mem=16G
+#SBATCH --cpus-per-task=4
+#SBATCH --time=2:00:00
+#SBATCH --output=results/msa/%x_%j.out
+#SBATCH --error=results/msa/%x_%j.err
+#SBATCH --constraint=avx2
+
+# ==============================================================================
+# MSA Pipeline: CDR1+CDR2+CDR3 multi-search → matches.csv → FASTA → A3M
+#
+# Usage:
+#   sbatch --job-name=7xld scripts/cdr_search/run_msa_pipeline.sh 7xld data/benchfold/cdrs.tsv
+#
+# First argument:  pdb_id (e.g. 7xld). Default: 7ox1_0 if omitted.
+# Second argument: path to cdrs.tsv manifest. Default: data/sabdab_test/cdrs.tsv
+#
+# To run for all nanobodies in a manifest:
+#   MANIFEST=data/benchfold/cdrs.tsv
+#   for id in $(tail -n +2 "$MANIFEST" | cut -f1); do
+#     sbatch --job-name="$id" scripts/cdr_search/run_msa_pipeline.sh "$id" "$MANIFEST"
+#   done
+#
+# Prerequisite: run extract_sabdab_cdrs.py once to generate the manifest.
+#
+#   # SAbDab VH FASTAs (new workflow — from sabdab_downloader.py --sequences):
+#   python3 scripts/preprocess/extract_sabdab_cdrs.py \
+#       --fastas-dir data/benchfold/sabdab_dataset_fastas/ \
+#       --output-dir data/benchfold/vh_fastas/ \
+#       --output-tsv data/benchfold/cdrs.tsv
+#
+#   # Tomer's data (FASTAs use :H/:L/:G headers):
+#   python3 scripts/preprocess/extract_sabdab_cdrs.py \
+#       --fastas-dir data/sabdab_test/fastas/ \
+#       --output-dir data/sabdab_test/vh_fastas/ \
+#       --output-tsv data/sabdab_test/cdrs.tsv
+# ==============================================================================
+
+NANOBODY_NAME="${1:-7ox1_0}"
+CDR_MANIFEST="${2:-data/sabdab_test/cdrs.tsv}"
+OUTDIR="results/msa/${NANOBODY_NAME}"
+
+# Read CDR sequences and VH FASTA path from the preprocessed manifest
+ROW=$(grep -P "^${NANOBODY_NAME}\t" "$CDR_MANIFEST")
+if [ -z "$ROW" ]; then
+    echo "ERROR: '${NANOBODY_NAME}' not found in manifest ${CDR_MANIFEST}."
+    echo "       Run extract_sabdab_cdrs.py first, or check the pdb_id spelling."
+    exit 1
+fi
+CDR1=$(echo "$ROW" | cut -f2)
+CDR2=$(echo "$ROW" | cut -f3)
+CDR3=$(echo "$ROW" | cut -f4)
+QUERY_FASTA=$(echo "$ROW" | cut -f5)
+
+if [ -z "$CDR3" ]; then
+    echo "ERROR: CDR3 is empty for ${NANOBODY_NAME} — AbNumber may have failed. Check the manifest."
+    exit 1
+fi
+echo "CDR1=${CDR1}  CDR2=${CDR2}  CDR3=${CDR3}"
+echo "QUERY_FASTA=${QUERY_FASTA}"
+
+# Warn when CDR3 is shorter than 8 aa: MMseqs2 k-mer prefilter (k=6) gets
+# only 1-2 seeds from a ≤7 aa query, giving essentially random recall.
+# In those cases we skip CDR3 and rely on CDR1/CDR2 hits.
+CDR3_LEN=${#CDR3}
+if [ "$CDR3_LEN" -lt 8 ]; then
+    echo "WARNING: CDR3 '${CDR3}' is only ${CDR3_LEN} aa — too short for reliable MMseqs2 k-mer search. CDR3 DB search will be skipped; MSA will be built from CDR1/CDR2 hits only."
+    CDR3=""
+fi
+
+# DB paths (built by build_cdr_dbs.sh)
+CDR1_DB="mmseqs_cdr_db/cdr1_db"
+CDR1_MAP="mmseqs_cdr_db/cdr1_mapping.json"
+CDR2_DB="mmseqs_cdr_db/cdr2_db"
+CDR2_MAP="mmseqs_cdr_db/cdr2_mapping.json"
+CDR3_DB="mmseqs_cdr_db/cdr3_db_all"
+CDR3_MAP="mmseqs_cdr_db/cdr3_mapping.json"
+
+# ==============================================================================
+
+umask 003
+mkdir -p "$OUTDIR"
+
+# Activate conda env
+source /sci/labs/dina/bshor/projects/af_combdock/tools/conda_install/miniconda3/etc/profile.d/conda.sh
+conda activate /cs/labs/dina/galwein/rmsd_env_py39
+
+# Select the right mmseqs binary for this node's CPU
+MMSEQS_BIN=$(which mmseqs)
+if ! $MMSEQS_BIN version &>/dev/null; then
+    CONDA_BIN=$(dirname $MMSEQS_BIN)
+    for candidate in mmseqs_sse41 mmseqs_sse2; do
+        if [ -x "$CONDA_BIN/$candidate" ] && $CONDA_BIN/$candidate version &>/dev/null; then
+            MMSEQS_BIN="$CONDA_BIN/$candidate"
+            echo "Using fallback MMseqs2 binary: $MMSEQS_BIN"
+            break
+        fi
+    done
+fi
+echo "MMseqs2 binary: $MMSEQS_BIN  ($(hostname))"
+export MMSEQS="$MMSEQS_BIN"
+
+# ==============================================================================
+echo "=============================="
+echo "[1/3] Multi-CDR search"
+echo "=============================="
+# Clean stale results from previous runs to avoid silently reusing old data
+rm -f "$OUTDIR/matches.csv" "$OUTDIR/hits.fasta" "$OUTDIR/hits.a3m"
+rm -rf "$OUTDIR/mmseqs_tmp"
+
+# Build args for each CDR only when non-empty. CDR1/CDR2 may be blank for
+# unusual sequences; CDR3 may be cleared above if too short for k-mer search.
+CDR1_ARGS=""
+CDR2_ARGS=""
+CDR3_ARGS=""
+[ -n "$CDR1" ] && CDR1_ARGS="--cdr1 $CDR1 --cdr1-db $CDR1_DB --cdr1-mapping $CDR1_MAP"
+[ -n "$CDR2" ] && CDR2_ARGS="--cdr2 $CDR2 --cdr2-db $CDR2_DB --cdr2-mapping $CDR2_MAP"
+[ -n "$CDR3" ] && CDR3_ARGS="--cdr3 $CDR3 --cdr3-db $CDR3_DB --cdr3-mapping $CDR3_MAP"
+
+if [ -z "$CDR1_ARGS" ] && [ -z "$CDR2_ARGS" ] && [ -z "$CDR3_ARGS" ]; then
+    echo "ERROR: No usable CDR queries for ${NANOBODY_NAME} (CDR1/CDR2 empty, CDR3 too short). Cannot search."
+    exit 1
+fi
+
+python3 scripts/cdr_search/mmseqs_cdr_search.py multi-search \
+    $CDR1_ARGS \
+    $CDR2_ARGS \
+    $CDR3_ARGS \
+    --output "$OUTDIR/matches.csv" \
+    --sensitivity 7.5 --coverage 0.0 --evalue 100 \
+    --temp-dir "$OUTDIR/mmseqs_tmp"
+
+if [ ! -s "$OUTDIR/matches.csv" ]; then
+    echo "ERROR: matches.csv is empty or missing — aborting."
+    exit 1
+fi
+
+# ==============================================================================
+echo "=============================="
+echo "[2/3] Reconstruct full-VH FASTA"
+echo "=============================="
+python3 scripts/msa_builder/matches_to_fasta.py \
+    --matches   "$OUTDIR/matches.csv" \
+    --query-fasta "$QUERY_FASTA" \
+    --output    "$OUTDIR/hits.fasta"
+
+# ==============================================================================
+echo "=============================="
+echo "[3/3] Build A3M (mafft)"
+echo "=============================="
+python3 scripts/msa_builder/build_a3m.py \
+    --input   "$OUTDIR/hits.fasta" \
+    --output  "$OUTDIR/hits.a3m" \
+    --threads 4
+
+echo "=============================="
+echo "Done. Output: $OUTDIR/hits.a3m"
+echo "=============================="

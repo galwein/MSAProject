@@ -66,22 +66,29 @@ def cdr_indices_from_abnumber(seq: str, scheme: str):
     ch = AbNumberChain(seq, scheme=scheme)
     regions = ch.regions
 
+    # abnumber may only number a subsequence of seq; find the offset
+    numbered_seq = ch.seq
+    offset = seq.find(numbered_seq)
+    if offset == -1:
+        raise RuntimeError("Could not align abnumber-numbered sequence to input sequence")
+
     cdrs = {"CDR1": [], "CDR2": [], "CDR3": []}
 
     idx = 0
     for region_name, region_dict in regions.items():
-        n = len(region_dict)
-        if region_name in cdrs:
-            cdrs[region_name] = list(range(idx, idx + n))
-        idx += n
+        for pos, aa in region_dict.items():
+            if aa == '-':
+                continue
+            if region_name in cdrs:
+                cdrs[region_name].append(offset + idx)
+            idx += 1
 
     if not all(cdrs.values()):
         raise RuntimeError("Failed to extract CDR indices from propertyregions")
 
     for cdr_idxs, cdr_seq in zip([cdrs["CDR1"], cdrs["CDR2"], cdrs["CDR3"]], [ch.cdr1_seq, ch.cdr2_seq, ch.cdr3_seq]):
-        #print(cdr_seq, "".join([seq[i] for i in cdr_idxs]))
-        print(cdr_idxs)
-        assert "".join([seq[i] for i in cdr_idxs]) == cdr_seq
+        extracted = "".join([seq[i] for i in cdr_idxs])
+        assert extracted == cdr_seq, f"CDR mismatch: extracted '{extracted}' != expected '{cdr_seq}'"
 
     return cdrs
 

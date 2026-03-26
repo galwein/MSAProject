@@ -32,25 +32,67 @@ def check_mafft() -> bool:
 
 def run_mafft(input_fasta: str, threads: int) -> str:
     """
-    Run mafft with --keeplength and return the aligned FASTA as a string.
-    --keeplength: gaps are not inserted in the first (reference) sequence.
+    Run mafft with --keeplength --add and return the aligned FASTA as a string.
+    --keeplength requires --add: the first sequence (query) is written to a
+    separate file as the "existing alignment", and the remaining sequences
+    are added to it.  This guarantees no gaps in the query row.
     --reorder: keep query first regardless of score ordering.
     """
-    cmd = [
-        "mafft",
-        "--quiet",
-        "--reorder",
-        "--keeplength",
-        "--thread", str(threads),
-        input_fasta,
-    ]
-    result = subprocess.run(cmd, capture_output=True, text=True)
-    if result.returncode != 0:
-        print("ERROR: mafft failed.", file=sys.stderr)
-        if result.stderr:
-            print(result.stderr, file=sys.stderr)
-        raise subprocess.CalledProcessError(result.returncode, cmd)
-    return result.stdout
+    # Split query (first record) from hits
+    records = []
+    current_header = None
+    current_parts: list[str] = []
+    with open(input_fasta, encoding="utf-8") as f:
+        for line in f:
+            line = line.rstrip()
+            if not line:
+                continue
+            if line.startswith(">"):
+                if current_header is not None:
+                    records.append((current_header, "".join(current_parts)))
+                current_header = line
+                current_parts = []
+            else:
+                current_parts.append(line)
+    if current_header is not None:
+        records.append((current_header, "".join(current_parts)))
+
+    if len(records) < 2:
+        # Nothing to align — just return the single sequence
+        return "\n".join(f"{h}\n{s}" for h, s in records) + "\n"
+
+    # Write query (reference alignment) and hits to separate temp files
+    query_file = tempfile.NamedTemporaryFile(
+        mode="w", suffix=".fasta", delete=False, encoding="utf-8"
+    )
+    hits_file = tempfile.NamedTemporaryFile(
+        mode="w", suffix=".fasta", delete=False, encoding="utf-8"
+    )
+    try:
+        query_file.write(f"{records[0][0]}\n{records[0][1]}\n")
+        query_file.close()
+        for header, seq in records[1:]:
+            hits_file.write(f"{header}\n{seq}\n")
+        hits_file.close()
+
+        cmd = [
+            "mafft",
+            "--quiet",
+            "--keeplength",
+            "--thread", str(threads),
+            "--add", hits_file.name,
+            query_file.name,
+        ]
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        if result.returncode != 0:
+            print("ERROR: mafft failed.", file=sys.stderr)
+            if result.stderr:
+                print(result.stderr, file=sys.stderr)
+            raise subprocess.CalledProcessError(result.returncode, cmd)
+        return result.stdout
+    finally:
+        Path(query_file.name).unlink(missing_ok=True)
+        Path(hits_file.name).unlink(missing_ok=True)
 
 
 def parse_fasta_str(fasta_str: str) -> list[tuple[str, str]]:

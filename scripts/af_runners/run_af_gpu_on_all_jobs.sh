@@ -13,7 +13,7 @@ umask 003
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Default values
-DEFAULT_AF_SCRIPT="${SCRIPT_DIR}/../../run_af_on_gpu.sh"
+DEFAULT_AF_SCRIPT="${SCRIPT_DIR}/../run_af_on_gpu.sh"
 DEFAULT_DB_DIR="/cs/usr/bshor/sci/installations/af3_variations/deepmind/localalphafold3/databases"
 
 AF_SCRIPT=""

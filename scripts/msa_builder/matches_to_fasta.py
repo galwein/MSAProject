@@ -15,6 +15,7 @@ can use --keeplength (which requires the reference to be first).
 import argparse
 import sys
 from pathlib import Path
+from typing import Optional
 
 import pandas as pd
 
@@ -54,7 +55,7 @@ def load_matches(matches_csv: str) -> pd.DataFrame:
     return df
 
 
-def build_hit_records(df: pd.DataFrame, max_hits: int | None) -> list[tuple[str, str, float]]:
+def build_hit_records(df: pd.DataFrame, max_hits: Optional[int]) -> list[tuple[str, str, float]]:
     """
     Returns a list of (header, sequence, match_identity) tuples for valid hits,
     deduplicated by sequence (highest match_identity wins).
