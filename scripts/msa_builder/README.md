@@ -6,16 +6,19 @@ Builds custom MSAs for AlphaFold3 jobs using CDR3-similarity-based retrieval fro
 
 ```
 OAS CSV files
-    └─ mmseqs_cdr_search.py create-db  →  cdr3_db  (done once)
+    └─ mmseqs_cdr_search.py create-db  →  cdr1/2/3_db  (done once)
 
 queries/*.fasta
     └─ process_fasta_folder.sh         →  jobs_tier0/   (Tier-0 baseline, no MSA)
 
-jobs_tier0/  +  cdr3_db  +  cdr3_map.csv
-    └─ inject_msa_batch.py             →  jobs_tier1/   (MSA-injected, Tier-1)
+cdrs.tsv  +  cdr1/2/3_db
+    └─ run_msa_pipeline.sh (SLURM)     →  results/msa/*/hits.a3m
+
+results/msa/  +  jobs_tier0/
+    └─ inject_all_msa.sh               →  jobs_tier1/   (MSA-injected, Tier-1)
 ```
 
-The scripts in this folder implement the MSA construction layer. They can be used individually (for a single job) or via `inject_msa_batch.py` (for a whole jobs folder).
+The scripts in this folder implement the MSA construction layer. They can be used individually (for a single job) or via `inject_all_msa.sh` (for a whole jobs folder).
 
 ---
 
@@ -119,85 +122,55 @@ python3 inject_msa_to_af3_json.py \
 
 ---
 
-### 4. `inject_msa_batch.py`
+### 4. `inject_all_msa.sh`
 
-Batch post-processor. Reads an existing Tier-0 jobs folder and produces a parallel Tier-1 folder with MSA injected in every job JSON.
+Batch injection wrapper. Loops over pre-built `hits.a3m` files and injects each into the matching AF3 job JSON.
 
-For each job it runs the full pipeline: CDR3 search → FASTA → A3M → inject.
-
-#### Preparing `cdr3_map.csv`
-
-You must supply a CSV that maps each job name to the CDR3 of the query chain.  
-Since query sequences arrive as FASTA files (no CDR3 annotation), you generate this file externally — e.g. using ANARCI, or manually.
-
-```
-job_name,chain_id,cdr3_aa
-job_7ox1_20250301_120000,A,ARDYYYYGMDV
-job_8c7m_20250301_120001,A,CASGDYYYGMDV
-```
-
-- `job_name` must match the subfolder name inside `--jobs-dir`
-- `chain_id` must match the chain ID inside the job JSON (e.g. `A`)
-- `cdr3_aa` is the amino-acid CDR3 sequence used for the MMseqs2 query
-
-#### Usage
+This script is the final step after the SLURM-based MSA pipeline (`run_msa_pipeline.sh`) has produced A3M files in `results/msa/*/`.
 
 ```bash
-python3 inject_msa_batch.py \
-    --jobs-dir jobs_tier0/ \
-    --db mmseqs_cdr_db/cdr3_db_all \
-    --mapping mmseqs_cdr_db/seq_id_mapping.json \
-    --cdr3-map cdr3_map.csv \
-    --output-dir jobs_tier1/ \
-    --workdir msa_workdir/
+bash inject_all_msa.sh \
+    --msa-dir results/msa \
+    --jobs-dir data/benchAbsGray/af3_jobs_nb_alone \
+    --output-dir results/msa_injected/af3_jobs_nb_alone
 ```
 
 | Argument | Description |
 |---|---|
-| `--jobs-dir` | Folder of Tier-0 job subdirectories (each with one `*.json`) |
-| `--db` | MMseqs2 DB prefix (from `mmseqs_cdr_search.py create-db`) |
-| `--mapping` | `seq_id_mapping.json` from `create-db` |
-| `--cdr3-map` | CSV with `job_name, chain_id, cdr3_aa` |
-| `--output-dir` | Output folder for MSA-injected jobs |
-| `--workdir` | Scratch directory for intermediate files |
-| `--sensitivity` | MMseqs2 sensitivity (default: 7.5) |
-| `--coverage` | MMseqs2 minimum query coverage (default: 0.8) |
-| `--identity` | MMseqs2 minimum sequence identity (default: 0.0) |
-| `--max-hits` | Cap on MSA hit count per job |
-| `--threads` | mafft threads (default: 4) |
-| `--only-jobs` | Space-separated list of job names to process (useful for re-runs) |
-| `--skip-existing` | Skip jobs whose output JSON already exists |
+| `--msa-dir` | Directory containing per-nanobody subdirs with `hits.a3m` |
+| `--jobs-dir` | Tier-0 job folder (each subfolder has one `*.json`) |
+| `--output-dir` | Output folder for MSA-injected job copies |
+
+The script:
+- Skips A3M files with ≤1 sequence (query-only, no hits)
+- Matches MSA folder names to job folders by PDB ID (case-insensitive)
+- Injects the A3M as `unpairedMsa` on the first protein chain
+- Reports injected / skipped / failed counts
 
 ---
 
 ## End-to-end example
 
 ```bash
-# 0. (Already done) Build the CDR3 database from OAS CSV files
-python3 scripts/cdr_search/mmseqs_cdr_search.py create-db \
-    data/oas/*.csv \
-    --output-db mmseqs_cdr_db/cdr3_db_all \
-    --cdr-type cdr3
+# 0. (Already done) Build CDR1/2/3 databases from OAS CSV files
+sbatch scripts/cdr_search/build_cdr_dbs.sh
 
 # 1. Generate Tier-0 jobs (no MSA baseline)
 bash scripts/af_job_generators/process_fasta_folder.sh \
     -i queries/ \
     -o jobs_tier0/
 
-# 2. Prepare cdr3_map.csv (run ANARCI or fill manually)
-# Format: job_name,chain_id,cdr3_aa
-# The job_name is the subfolder name inside jobs_tier0/
+# 2. Run MSA pipeline for all nanobodies (SLURM)
+MANIFEST=data/benchAbsGray/cdrs.tsv
+for id in $(tail -n +2 "$MANIFEST" | cut -f1); do
+    sbatch --job-name="$id" scripts/cdr_search/run_msa_pipeline.sh "$id" "$MANIFEST"
+done
 
-# 3. Generate Tier-1 jobs with CDR3-driven MSA
-python3 scripts/msa_builder/inject_msa_batch.py \
+# 3. Inject pre-built MSAs into Tier-0 jobs
+bash scripts/msa_builder/inject_all_msa.sh \
+    --msa-dir results/msa \
     --jobs-dir jobs_tier0/ \
-    --db mmseqs_cdr_db/cdr3_db_all \
-    --mapping mmseqs_cdr_db/seq_id_mapping.json \
-    --cdr3-map cdr3_map.csv \
-    --output-dir jobs_tier1/ \
-    --workdir msa_workdir/ \
-    --max-hits 1000 \
-    --threads 8
+    --output-dir jobs_tier1/
 ```
 
 The resulting `jobs_tier1/` folder has the same structure as `jobs_tier0/` and can be passed directly to the AF3 runners.

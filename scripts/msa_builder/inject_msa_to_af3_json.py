@@ -21,9 +21,10 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import List, Dict, Tuple, Optional
 
 
-def find_chain(sequences: list[dict], chain_id: str) -> tuple[int, dict] | tuple[None, None]:
+def find_chain(sequences: List[dict], chain_id: str) -> Tuple[Optional[int], Optional[dict]]:
     """
     Find the protein entry matching chain_id in the sequences list.
     Returns (index, protein_dict) or (None, None) if not found.
@@ -35,7 +36,7 @@ def find_chain(sequences: list[dict], chain_id: str) -> tuple[int, dict] | tuple
     return None, None
 
 
-def find_first_protein(sequences: list[dict]) -> tuple[int, dict] | tuple[None, None]:
+def find_first_protein(sequences: List[dict]) -> Tuple[Optional[int], Optional[dict]]:
     """Return (index, protein_dict) for the first protein entry."""
     for i, entry in enumerate(sequences):
         if "protein" in entry:
@@ -80,6 +81,14 @@ Examples:
         metavar="FILE",
         help="Optional A3M file to also inject as pairedMsa (for multimer runs).",
     )
+    parser.add_argument(
+        "--templates-from",
+        default=None,
+        metavar="JSON",
+        help="Copy the templates array from this AF3 data JSON (e.g. a baseline run) "
+             "into the target job. Useful for keeping structural templates while "
+             "replacing only the MSA.",
+    )
 
     output_group = parser.add_mutually_exclusive_group(required=True)
     output_group.add_argument("--output", help="Write updated JSON to this path.")
@@ -117,6 +126,26 @@ Examples:
         with open(paired_msa_path, encoding="utf-8") as f:
             paired_msa = f.read()
 
+    # Load templates from another JSON if requested
+    templates_list: list | None = None
+    if args.templates_from:
+        tpl_path = Path(args.templates_from)
+        if not tpl_path.exists():
+            print(f"ERROR: templates source JSON not found: {args.templates_from}", file=sys.stderr)
+            return 1
+        with open(tpl_path, encoding="utf-8") as f:
+            tpl_job = json.load(f)
+        tpl_seqs = tpl_job.get("sequences", [])
+        for entry in tpl_seqs:
+            if "protein" in entry:
+                templates_list = entry["protein"].get("templates", [])
+                break
+        if templates_list is None:
+            print("WARNING: No protein/templates found in source JSON; using empty list.", file=sys.stderr)
+            templates_list = []
+        else:
+            print(f"Loaded {len(templates_list)} templates from {tpl_path.name}", file=sys.stderr)
+
     # Locate the target chain
     sequences = job.get("sequences")
     if not isinstance(sequences, list):
@@ -150,10 +179,17 @@ Examples:
     chain_id = protein.get("id")
     seq_len = len(protein.get("sequence", ""))
 
-    # Inject
+    # Inject – AF3 requires all three fields (unpairedMsa, pairedMsa, templates)
+    # when any custom MSA is provided.
     protein["unpairedMsa"] = unpaired_msa
     if paired_msa is not None:
         protein["pairedMsa"] = paired_msa
+    elif "pairedMsa" not in protein:
+        protein["pairedMsa"] = ""
+    if templates_list is not None:
+        protein["templates"] = templates_list
+    elif "templates" not in protein:
+        protein["templates"] = []
 
     sequences[idx]["protein"] = protein
     job["sequences"] = sequences

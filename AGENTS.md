@@ -20,9 +20,12 @@
 - SAbDab test nanobody FASTAs: `data/sabdab_test/fastas/`.
 - CDR3 MMseqs2 DB: `mmseqs_cdr_db/cdr3_db_all`; mapping JSON: `mmseqs_cdr_db/cdr3_mapping.json`.
 - Chosen pipeline design (Design A): CDR3-only DB + CSV row lookup + mafft → A3M injected into AF3 `unpairedMsa` field. Full-seq DB (Design B/C) was evaluated and rejected (5× fewer hits due to diluted k-mer prefilter).
-- Data preprocessing flow: BenchFold CSV → `filter_benchfold_sabdab.py` (cross-ref with `sabdab_nano_summary_all.tsv`) → `sabdab_downloader.py` (VH FASTAs + IMGT PDBs + annotations) → `extract_sabdab_cdrs.py` (CDR manifest). Old scripts `annotate_from_sabdab.py`, `filter_single_chain_nanobodies.py`, and `pdb2fasta` are superseded.
-- SAbDab nano summary TSV (all nanobodies, Lchain==NA): `scripts/download_assemblies/sabdab_nano_summary_all.tsv` (~2422 entries).
-- `sabdab_downloader.py` has custom `--imgt_pdb` flag (added by us) to download IMGT-renumbered PDB structures for RMSD calculation. The existing `--imgt` flag downloads gene annotation files, not structures.
+- **Primary dataset**: benchAbsGray (`data/benchAbsGray/`). CSVs: `Nb_Bound_meta.csv` (60 rows, 53 unique PDBs, includes VH + antigen sequences), `Nb_Unbound_meta.csv` (10 rows, 8 unique PDBs, VH sequences only). Total: 60 unique nanobody PDBs. Crystal structures already provided in `Xtal/nanobody/{bound,unbound}/`; AF3 baseline predictions in `AF3/nanobody/`. Also has Boltz-1 and Chai-1 predictions.
+- Previous BenchFold dataset and SAbDab preprocessing files archived to `data/legacy_benchfold/` (not used, kept for reference). Old scripts: `filter_benchfold_sabdab.py`, `sabdab_downloader.py`, old SAbDab summaries.
+- BenchFold and benchAbsGray overlap on only 9 PDBs; they are largely complementary datasets.
+- RMSD script (`get_af_cdrs_rmsd.py`) uses AbNumber on sequences directly — does not depend on PDB residue numbering. IMGT-renumbered PDBs give no advantage over RCSB originals.
+- Data preprocessing flow (new): benchAbsGray CSVs already contain VH sequences → `extract_sabdab_cdrs.py` can extract CDRs directly from CSV `Heavy Chain` column → CDR search → MSA builder. No SAbDab download needed for sequences.
+- PDB structures for RMSD: already present in `data/benchAbsGray/Xtal/nanobody/` — renumbered PDB files (`renum_*.pdb`).
 - `fwr4_aa` column is consistently empty in OAS camel AIRR data; it must be in `OPTIONAL_REGION_COLS`, not required.
 - `poc_db_comparison.py` had a hardcoded `--cov-mode 1` bug (fixed to default `2`); cov-mode 1 made the CDR3-vs-full-seq search mathematically impossible to return hits.
 - Confirmed production MMseqs2 search settings: `--cov-mode 2 --coverage 0.0 --evalue 100 --sensitivity 7.5 --max-seqs 10000`. Coverage 0.5 drops only 1/122 hits; coverage 0.8 drops 93%; identity 0.3 has zero effect (all hits already ≥48% pident). Lowering thresholds is preferred — all hits are already high quality; the bottleneck is DB size (1.4M sequences → 122 hits = 0.009% hit rate).

@@ -181,6 +181,8 @@ def search_mmseqs_db(
     identity: float = 0.0,
     evalue: float = 100.0,
     max_seqs: int = 10000,
+    exhaustive_search: bool = False,
+    kmer_length: int = 0,
     temp_dir: Optional[str] = None,
 ):
     """Search query CDR sequences against MMseqs2 database."""
@@ -216,6 +218,10 @@ def search_mmseqs_db(
         "-e", str(evalue),
         "--max-seqs", str(max_seqs),
     ]
+    if exhaustive_search:
+        cmd.extend(["--exhaustive-search", "1"])
+    if kmer_length > 0:
+        cmd.extend(["-k", str(kmer_length)])
     proc = subprocess.run(cmd, capture_output=True, text=True)
     if proc.returncode != 0:
         print("ERROR: mmseqs search failed.", file=sys.stderr)
@@ -283,6 +289,12 @@ def _add_search_params(p: argparse.ArgumentParser) -> None:
                    help="E-value cutoff; use 100 for CDR searches (short alignments have high e-values by definition)")
     p.add_argument("--max-seqs", type=int, default=10000,
                    help="Max sequences passed from prefilter stage")
+    p.add_argument("--exhaustive-search", action="store_true", default=False,
+                   help="Skip k-mer prefilter and do all-vs-all alignment. "
+                        "Slower but catches all hits, especially for short CDR queries.")
+    p.add_argument("-k", "--kmer-length", type=int, default=0,
+                   help="k-mer length for prefilter (0 = auto, default 6 at s=7.5). "
+                        "Try 5 for more sensitive short-sequence search.")
     p.add_argument("--temp-dir", help="Temporary directory")
 
 
@@ -302,6 +314,8 @@ def run_multi_cdr_search(
     identity: float = 0.0,
     evalue: float = 100.0,
     max_seqs: int = 10000,
+    exhaustive_search: bool = False,
+    kmer_length: int = 0,
     temp_dir: Optional[str] = None,
 ) -> List[Dict]:
     """Run independent CDR1/CDR2/CDR3 searches and union the results.
@@ -343,6 +357,8 @@ def run_multi_cdr_search(
             identity=identity,
             evalue=evalue,
             max_seqs=max_seqs,
+            exhaustive_search=exhaustive_search,
+            kmer_length=kmer_length,
             temp_dir=tmp_sub,
         )
         if not os.path.exists(tmp_output):
@@ -466,6 +482,8 @@ def main() -> int:
             identity=args.identity,
             evalue=args.evalue,
             max_seqs=args.max_seqs,
+            exhaustive_search=args.exhaustive_search,
+            kmer_length=args.kmer_length,
             temp_dir=args.temp_dir,
         )
         return 0
@@ -504,6 +522,8 @@ def main() -> int:
             identity=args.identity,
             evalue=args.evalue,
             max_seqs=args.max_seqs,
+            exhaustive_search=args.exhaustive_search,
+            kmer_length=args.kmer_length,
             temp_dir=args.temp_dir,
         )
         return 0

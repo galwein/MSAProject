@@ -2,44 +2,47 @@
 #SBATCH --job-name=msa_pipeline
 #SBATCH --mem=16G
 #SBATCH --cpus-per-task=4
-#SBATCH --time=2:00:00
-#SBATCH --output=results/msa/%x_%j.out
-#SBATCH --error=results/msa/%x_%j.err
+#SBATCH --time=8:00:00
+#SBATCH --output=results/%x_%j.out
+#SBATCH --error=results/%x_%j.err
 #SBATCH --constraint=avx2
 
 # ==============================================================================
 # MSA Pipeline: CDR1+CDR2+CDR3 multi-search → matches.csv → FASTA → A3M
 #
 # Usage:
-#   sbatch --job-name=7xld scripts/cdr_search/run_msa_pipeline.sh 7xld data/benchfold/cdrs.tsv
+#   sbatch --job-name=8oud_0 scripts/cdr_search/run_msa_pipeline.sh 8oud_0 data/benchAbsGray/cdrs.tsv exhaustive
+#   sbatch --job-name=8oud_0 scripts/cdr_search/run_msa_pipeline.sh 8oud_0 data/benchAbsGray/cdrs.tsv k5
 #
-# First argument:  pdb_id (e.g. 7xld). Default: 7ox1_0 if omitted.
-# Second argument: path to cdrs.tsv manifest. Default: data/sabdab_test/cdrs.tsv
+# First argument:  pdb_id (e.g. 8oud_0). Default: 7ox1_0 if omitted.
+# Second argument: path to cdrs.tsv manifest. Default: data/benchAbsGray/cdrs.tsv
+# Third argument:  search mode: "exhaustive" (default), "k5", or "default" (k=6).
 #
 # To run for all nanobodies in a manifest:
-#   MANIFEST=data/benchfold/cdrs.tsv
+#   MANIFEST=data/benchAbsGray/cdrs.tsv
+#   MODE=k5   # or: exhaustive, default
 #   for id in $(tail -n +2 "$MANIFEST" | cut -f1); do
-#     sbatch --job-name="$id" scripts/cdr_search/run_msa_pipeline.sh "$id" "$MANIFEST"
+#     sbatch --job-name="$id" scripts/cdr_search/run_msa_pipeline.sh "$id" "$MANIFEST" "$MODE"
 #   done
 #
-# Prerequisite: run extract_sabdab_cdrs.py once to generate the manifest.
+# Prerequisite: convert CSVs to FASTAs, then extract CDRs:
 #
-#   # SAbDab VH FASTAs (new workflow — from sabdab_downloader.py --sequences):
-#   python3 scripts/preprocess/extract_sabdab_cdrs.py \
-#       --fastas-dir data/benchfold/sabdab_dataset_fastas/ \
-#       --output-dir data/benchfold/vh_fastas/ \
-#       --output-tsv data/benchfold/cdrs.tsv
+#   python3 scripts/preprocess/csv_to_fastas.py \
+#       --csvs data/benchAbsGray/Nb_Bound_meta.csv data/benchAbsGray/Nb_Unbound_meta.csv \
+#       --output-dir data/benchAbsGray/fastas/
 #
-#   # Tomer's data (FASTAs use :H/:L/:G headers):
 #   python3 scripts/preprocess/extract_sabdab_cdrs.py \
-#       --fastas-dir data/sabdab_test/fastas/ \
-#       --output-dir data/sabdab_test/vh_fastas/ \
-#       --output-tsv data/sabdab_test/cdrs.tsv
+#       --fastas-dir data/benchAbsGray/fastas/ \
+#       --output-dir data/benchAbsGray/vh_fastas/ \
+#       --output-tsv data/benchAbsGray/cdrs.tsv
 # ==============================================================================
 
 NANOBODY_NAME="${1:-7ox1_0}"
-CDR_MANIFEST="${2:-data/sabdab_test/cdrs.tsv}"
-OUTDIR="results/msa/${NANOBODY_NAME}"
+CDR_MANIFEST="${2:-data/benchAbsGray/cdrs.tsv}"
+SEARCH_MODE="${3:-exhaustive}"
+OUTDIR="results/msa_${SEARCH_MODE}/${NANOBODY_NAME}"
+
+echo "Search mode: ${SEARCH_MODE}  →  output: ${OUTDIR}"
 
 # Read CDR sequences and VH FASTA path from the preprocessed manifest
 ROW=$(grep -P "^${NANOBODY_NAME}\t" "$CDR_MANIFEST")
@@ -123,12 +126,31 @@ if [ -z "$CDR1_ARGS" ] && [ -z "$CDR2_ARGS" ] && [ -z "$CDR3_ARGS" ]; then
     exit 1
 fi
 
+# Build search-mode-specific flags
+SEARCH_FLAGS="--sensitivity 7.5 --coverage 0.0 --evalue 100"
+case "$SEARCH_MODE" in
+    exhaustive)
+        SEARCH_FLAGS="$SEARCH_FLAGS --exhaustive-search"
+        ;;
+    k5)
+        SEARCH_FLAGS="$SEARCH_FLAGS -k 5"
+        ;;
+    default)
+        # k=auto (k=6 at s=7.5)
+        ;;
+    *)
+        echo "ERROR: Unknown search mode '${SEARCH_MODE}'. Use: exhaustive, k5, or default."
+        exit 1
+        ;;
+esac
+echo "Search flags: $SEARCH_FLAGS"
+
 python3 scripts/cdr_search/mmseqs_cdr_search.py multi-search \
     $CDR1_ARGS \
     $CDR2_ARGS \
     $CDR3_ARGS \
     --output "$OUTDIR/matches.csv" \
-    --sensitivity 7.5 --coverage 0.0 --evalue 100 \
+    $SEARCH_FLAGS \
     --temp-dir "$OUTDIR/mmseqs_tmp"
 
 if [ ! -s "$OUTDIR/matches.csv" ]; then

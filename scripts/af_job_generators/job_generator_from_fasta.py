@@ -48,10 +48,16 @@ def extract_chain_id(header):
     if ':' in id_part:
         chain_id = id_part.split(':')[-1]
     else:
-        # If no ':', use the last character if it's a letter, otherwise use the whole thing
+        # If no ':', use the last character if it's a single letter
         chain_id = id_part[-1] if id_part and id_part[-1].isalpha() else id_part
     
-    return chain_id.upper()
+    chain_id = chain_id.upper()
+    
+    # AF3 requires IDs to be single uppercase letters; fall back to 'A'
+    if len(chain_id) != 1 or not chain_id.isalpha():
+        chain_id = 'A'
+    
+    return chain_id
 
 
 def parse_fasta(fasta_path, exclude_ids=None, include_only=None):

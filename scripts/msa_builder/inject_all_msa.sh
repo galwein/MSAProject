@@ -15,19 +15,25 @@ set -euo pipefail
 MSA_DIR="results/msa"
 JOBS_DIR="results/baselines/nanobody_baseline/benchfold/af_jobs"
 OUTPUT_DIR="results/sa_injected/benchfold/af_jobs"
+BASELINE_DIR=""   # If set, copy templates from baseline data JSONs
+MIN_SEQS=1         # Minimum MSA sequences to include a target
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --msa-dir)    MSA_DIR="$2";    shift 2 ;;
-        --jobs-dir)   JOBS_DIR="$2";   shift 2 ;;
-        --output-dir) OUTPUT_DIR="$2"; shift 2 ;;
+        --msa-dir)      MSA_DIR="$2";      shift 2 ;;
+        --jobs-dir)     JOBS_DIR="$2";     shift 2 ;;
+        --output-dir)   OUTPUT_DIR="$2";   shift 2 ;;
+        --baseline-dir) BASELINE_DIR="$2"; shift 2 ;;
+        --min-seqs)     MIN_SEQS="$2";     shift 2 ;;
         *) echo "Unknown arg: $1"; exit 1 ;;
     esac
 done
 
-echo "MSA dir:    $MSA_DIR"
-echo "Jobs dir:   $JOBS_DIR"
-echo "Output dir: $OUTPUT_DIR"
+echo "MSA dir:      $MSA_DIR"
+echo "Jobs dir:     $JOBS_DIR"
+echo "Output dir:   $OUTPUT_DIR"
+echo "Baseline dir: ${BASELINE_DIR:-<none>}"
+echo "Min seqs:     $MIN_SEQS"
 echo ""
 
 injected=0
@@ -35,9 +41,9 @@ skipped=0
 failed=0
 
 for a3m_file in "$MSA_DIR"/*/hits.a3m; do
-    # Skip empty A3M files (only header, no matches)
+    # Skip A3M files below minimum sequence threshold
     n_seqs=$(grep -c "^>" "$a3m_file" 2>/dev/null || echo 0)
-    if [ "$n_seqs" -le 1 ]; then
+    if [ "$n_seqs" -le "$MIN_SEQS" ]; then
         continue
     fi
 
@@ -71,10 +77,23 @@ for a3m_file in "$MSA_DIR"/*/hits.a3m; do
     mkdir -p "$OUT_JOB_DIR"
     OUT_JSON="$OUT_JOB_DIR/$(basename "$JSON_FILE")"
 
+    # Find baseline data JSON for templates (if --baseline-dir set)
+    TEMPLATES_ARG=""
+    if [ -n "$BASELINE_DIR" ]; then
+        BL_JOB=$(find "$BASELINE_DIR" -maxdepth 1 -type d -iname "job_${pdb_lower}_*" 2>/dev/null | head -1)
+        if [ -n "$BL_JOB" ]; then
+            BL_JSON=$(find "$BL_JOB" -maxdepth 1 -name "*_data.json" -type f 2>/dev/null | head -1)
+            if [ -n "$BL_JSON" ]; then
+                TEMPLATES_ARG="--templates-from $BL_JSON"
+            fi
+        fi
+    fi
+
     # Inject MSA
     if python3 scripts/msa_builder/inject_msa_to_af3_json.py \
         --json "$JSON_FILE" \
         --a3m "$a3m_file" \
+        $TEMPLATES_ARG \
         --output "$OUT_JSON" 2>&1; then
         echo "  ✓ $PDB: injected ($n_seqs seqs) → $(basename "$OUT_JOB_DIR")"
         injected=$((injected + 1))
