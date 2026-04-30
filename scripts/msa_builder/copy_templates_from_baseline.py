@@ -41,11 +41,17 @@ from typing import Dict, List, Optional
 def extract_job_key(dirname: str) -> str:
     """
     Extract the nanobody key (e.g. '7nxx_0') from a job directory name.
-    Handles both input dirs  ('job_7nxx_0')
-    and result dirs          ('job_7nxx_0_20260326_161551').
+    Handles:
+      - 'job_7nxx_0'                  (old input dirs)
+      - 'job_7nxx_0_20260326_161551'  (old result dirs)
+      - '7nxx_0'                      (new simplified naming)
     """
     m = re.match(r"job_(\w+_\d+)", dirname)
-    return m.group(1) if m else ""
+    if m:
+        return m.group(1)
+    # New format: directory name IS the key (e.g. '7nxx_0')
+    m2 = re.match(r"(\w+_\d+)$", dirname)
+    return m2.group(1) if m2 else ""
 
 
 def find_data_json(job_dir: Path) -> Optional[Path]:
@@ -89,12 +95,13 @@ def main() -> int:
     # Index baseline jobs by key
     baseline_map: Dict[str, Path] = {}
     for d in sorted(baseline_dir.iterdir()):
-        if d.is_dir() and d.name.startswith("job_"):
-            key = extract_job_key(d.name)
-            if key:
-                data_json = find_data_json(d)
-                if data_json:
-                    baseline_map[key] = data_json
+        if not d.is_dir():
+            continue
+        key = extract_job_key(d.name)
+        if key:
+            data_json = find_data_json(d)
+            if data_json:
+                baseline_map[key] = data_json
 
     print(f"Indexed {len(baseline_map)} baseline jobs", file=sys.stderr)
 
@@ -104,10 +111,12 @@ def main() -> int:
     errors = []
 
     for d in sorted(custom_dir.iterdir()):
-        if not (d.is_dir() and d.name.startswith("job_")):
+        if not d.is_dir():
+            continue
+        key = extract_job_key(d.name)
+        if not key:
             continue
 
-        key = extract_job_key(d.name)
         if key not in baseline_map:
             skipped_no_baseline.append(key)
             continue
