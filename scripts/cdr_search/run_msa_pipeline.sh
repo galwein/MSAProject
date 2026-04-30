@@ -13,16 +13,21 @@
 # Usage:
 #   sbatch --job-name=8oud_0 scripts/cdr_search/run_msa_pipeline.sh 8oud_0 data/benchAbsGray/cdrs.tsv exhaustive
 #   sbatch --job-name=8oud_0 scripts/cdr_search/run_msa_pipeline.sh 8oud_0 data/benchAbsGray/cdrs.tsv k5
+#   sbatch --job-name=8oud_0 scripts/cdr_search/run_msa_pipeline.sh 8oud_0 data/benchAbsGray/cdrs.tsv exhaustive 1984csv
 #
 # First argument:  pdb_id (e.g. 8oud_0). Default: 7ox1_0 if omitted.
 # Second argument: path to cdrs.tsv manifest. Default: data/benchAbsGray/cdrs.tsv
 # Third argument:  search mode: "exhaustive" (default), "k5", or "default" (k=6).
+# Fourth argument: DB name suffix. If set, uses cdr{N}_db_{suffix} and
+#                  cdr{N}_{suffix}_mapping.json instead of the default DBs.
+#                  Example: "1984csv" → cdr3_db_1984csv + cdr3_1984csv_mapping.json
 #
 # To run for all nanobodies in a manifest:
 #   MANIFEST=data/benchAbsGray/cdrs.tsv
 #   MODE=k5   # or: exhaustive, default
+#   DB=1984csv  # or: omit for original DBs
 #   for id in $(tail -n +2 "$MANIFEST" | cut -f1); do
-#     sbatch --job-name="$id" scripts/cdr_search/run_msa_pipeline.sh "$id" "$MANIFEST" "$MODE"
+#     sbatch --job-name="$id" scripts/cdr_search/run_msa_pipeline.sh "$id" "$MANIFEST" "$MODE" "$DB"
 #   done
 #
 # Prerequisite: convert CSVs to FASTAs, then extract CDRs:
@@ -40,7 +45,13 @@
 NANOBODY_NAME="${1:-7ox1_0}"
 CDR_MANIFEST="${2:-data/benchAbsGray/cdrs.tsv}"
 SEARCH_MODE="${3:-exhaustive}"
-OUTDIR="results/msa_${SEARCH_MODE}/${NANOBODY_NAME}"
+DB_NAME="${4:-}"
+
+if [ -n "$DB_NAME" ]; then
+    OUTDIR="results/msa_${SEARCH_MODE}_${DB_NAME}/${NANOBODY_NAME}"
+else
+    OUTDIR="results/msa_${SEARCH_MODE}/${NANOBODY_NAME}"
+fi
 
 echo "Search mode: ${SEARCH_MODE}  →  output: ${OUTDIR}"
 
@@ -73,12 +84,21 @@ if [ "$CDR3_LEN" -lt 8 ]; then
 fi
 
 # DB paths (built by build_cdr_dbs.sh)
-CDR1_DB="mmseqs_cdr_db/cdr1_db"
-CDR1_MAP="mmseqs_cdr_db/cdr1_mapping.json"
-CDR2_DB="mmseqs_cdr_db/cdr2_db"
-CDR2_MAP="mmseqs_cdr_db/cdr2_mapping.json"
-CDR3_DB="mmseqs_cdr_db/cdr3_db_all"
-CDR3_MAP="mmseqs_cdr_db/cdr3_mapping.json"
+if [ -n "$DB_NAME" ]; then
+    CDR1_DB="mmseqs_cdr_db/cdr1_db_${DB_NAME}"
+    CDR1_MAP="mmseqs_cdr_db/cdr1_${DB_NAME}_mapping.json"
+    CDR2_DB="mmseqs_cdr_db/cdr2_db_${DB_NAME}"
+    CDR2_MAP="mmseqs_cdr_db/cdr2_${DB_NAME}_mapping.json"
+    CDR3_DB="mmseqs_cdr_db/cdr3_db_${DB_NAME}"
+    CDR3_MAP="mmseqs_cdr_db/cdr3_${DB_NAME}_mapping.json"
+else
+    CDR1_DB="mmseqs_cdr_db/cdr1_db"
+    CDR1_MAP="mmseqs_cdr_db/cdr1_mapping.json"
+    CDR2_DB="mmseqs_cdr_db/cdr2_db"
+    CDR2_MAP="mmseqs_cdr_db/cdr2_mapping.json"
+    CDR3_DB="mmseqs_cdr_db/cdr3_db_all"
+    CDR3_MAP="mmseqs_cdr_db/cdr3_mapping.json"
+fi
 
 # ==============================================================================
 

@@ -62,6 +62,27 @@ class CsvDictReader:
         return False
 
 
+def _detect_cdr_columns(columns: List[str]) -> Tuple[Optional[str], Optional[str], Optional[str]]:
+    """Detect CDR1/CDR2/CDR3 amino acid columns from header list."""
+    cdr1_col = cdr2_col = cdr3_col = None
+    for col in columns:
+        col_lower = col.lower()
+        if "cdr1" in col_lower and ("aa" in col_lower or "amino" in col_lower):
+            cdr1_col = col
+        elif "cdr2" in col_lower and ("aa" in col_lower or "amino" in col_lower):
+            cdr2_col = col
+        elif "cdr3" in col_lower and ("aa" in col_lower or "amino" in col_lower):
+            cdr3_col = col
+    return cdr1_col, cdr2_col, cdr3_col
+
+
+def _detect_metadata_skiprows(csv_file: str) -> int:
+    """Return number of rows to skip (1 if OAS metadata JSON header, else 0)."""
+    with open(csv_file, "r", encoding="utf-8") as f:
+        first_line = f.readline()
+    return 1 if _is_metadata_json_line(first_line) else 0
+
+
 def extract_cdr_sequences(csv_files: List[str], cdr_type: str = "all") -> Tuple[pd.DataFrame, Dict[str, Dict[str, object]]]:
     """Extract CDR sequences from CSV files."""
     all_rows = []
@@ -71,63 +92,65 @@ def extract_cdr_sequences(csv_files: List[str], cdr_type: str = "all") -> Tuple[
     for csv_file in csv_files:
         print(f"Reading {csv_file}...", file=sys.stderr)
         try:
-            with CsvDictReader(csv_file) as reader:
-                fieldnames = reader.fieldnames or []
-                cdr1_col = None
-                cdr2_col = None
-                cdr3_col = None
+            skip = _detect_metadata_skiprows(csv_file)
+            # Read only the header to detect CDR columns
+            header_df = pd.read_csv(csv_file, skiprows=skip, nrows=0)
+            cdr1_col, cdr2_col, cdr3_col = _detect_cdr_columns(header_df.columns.tolist())
 
-                for col in fieldnames:
-                    col_lower = col.lower()
-                    if "cdr1" in col_lower and ("aa" in col_lower or "amino" in col_lower):
-                        cdr1_col = col
-                    elif "cdr2" in col_lower and ("aa" in col_lower or "amino" in col_lower):
-                        cdr2_col = col
-                    elif "cdr3" in col_lower and ("aa" in col_lower or "amino" in col_lower):
-                        cdr3_col = col
+            if not cdr3_col:
+                print(f"Warning: Could not find CDR columns in {csv_file}", file=sys.stderr)
+                print(f"  Available columns: {header_df.columns.tolist()[:10]}...", file=sys.stderr)
+                continue
 
-                if not cdr3_col:
-                    print(f"Warning: Could not find CDR columns in {csv_file}", file=sys.stderr)
-                    print(f"  Available columns: {fieldnames[:10]}...", file=sys.stderr)
-                    continue
+            # Read only the needed columns
+            usecols = [c for c in (cdr1_col, cdr2_col, cdr3_col) if c is not None]
+            chunk = pd.read_csv(csv_file, skiprows=skip, usecols=usecols, dtype=str, low_memory=False)
 
-                for row_idx, row in enumerate(reader):
-                    cdr1_seq = str(row.get(cdr1_col, "")) if cdr1_col and row.get(cdr1_col) else ""
-                    cdr2_seq = str(row.get(cdr2_col, "")) if cdr2_col and row.get(cdr2_col) else ""
-                    cdr3_seq = str(row.get(cdr3_col, "")) if cdr3_col and row.get(cdr3_col) else ""
+            # Filter: CDR3 must be non-empty and not NaN
+            chunk = chunk[chunk[cdr3_col].notna() & (chunk[cdr3_col] != "") & (chunk[cdr3_col].str.lower() != "nan")]
+            chunk = chunk.reset_index(drop=True)
 
-                    if not cdr3_seq or cdr3_seq.lower() == "nan":
-                        continue
+            if chunk.empty:
+                continue
 
-                    if cdr_type == "all":
-                        combined_seq = f"{cdr1_seq}|{cdr2_seq}|{cdr3_seq}"
-                    elif cdr_type == "cdr1":
-                        combined_seq = cdr1_seq
-                    elif cdr_type == "cdr2":
-                        combined_seq = cdr2_seq
-                    else:
-                        combined_seq = cdr3_seq
+            cdr1_vals = chunk[cdr1_col].fillna("") if cdr1_col else pd.Series("", index=chunk.index)
+            cdr2_vals = chunk[cdr2_col].fillna("") if cdr2_col else pd.Series("", index=chunk.index)
+            cdr3_vals = chunk[cdr3_col].fillna("")
 
-                    seq_id = f"seq_{seq_counter}"
-                    seq_counter += 1
-                    seq_id_to_row[seq_id] = {
-                        "file": csv_file,
-                        "row_index": row_idx,
+            for row_idx in range(len(chunk)):
+                cdr1_seq = cdr1_vals.iloc[row_idx]
+                cdr2_seq = cdr2_vals.iloc[row_idx]
+                cdr3_seq = cdr3_vals.iloc[row_idx]
+
+                if cdr_type == "all":
+                    combined_seq = f"{cdr1_seq}|{cdr2_seq}|{cdr3_seq}"
+                elif cdr_type == "cdr1":
+                    combined_seq = cdr1_seq
+                elif cdr_type == "cdr2":
+                    combined_seq = cdr2_seq
+                else:
+                    combined_seq = cdr3_seq
+
+                seq_id = f"seq_{seq_counter}"
+                seq_counter += 1
+                seq_id_to_row[seq_id] = {
+                    "file": csv_file,
+                    "row_index": row_idx,
+                    "cdr1": cdr1_seq,
+                    "cdr2": cdr2_seq,
+                    "cdr3": cdr3_seq,
+                }
+                all_rows.append(
+                    {
+                        "seq_id": seq_id,
+                        "sequence": combined_seq,
                         "cdr1": cdr1_seq,
                         "cdr2": cdr2_seq,
                         "cdr3": cdr3_seq,
+                        "source_file": csv_file,
+                        "row_index": row_idx,
                     }
-                    all_rows.append(
-                        {
-                            "seq_id": seq_id,
-                            "sequence": combined_seq,
-                            "cdr1": cdr1_seq,
-                            "cdr2": cdr2_seq,
-                            "cdr3": cdr3_seq,
-                            "source_file": csv_file,
-                            "row_index": row_idx,
-                        }
-                    )
+                )
         except Exception as e:
             print(f"Warning: Error reading {csv_file}: {e}", file=sys.stderr)
             continue
@@ -200,7 +223,13 @@ def search_mmseqs_db(
             f.write(f">{query_id}\n{sequence}\n")
 
     query_db = os.path.join(temp_dir, "query_db")
-    subprocess.run([MMSEQS, "createdb", query_fasta, query_db], capture_output=True, check=True)
+    createdb_result = subprocess.run([MMSEQS, "createdb", query_fasta, query_db], capture_output=True, text=True)
+    if createdb_result.returncode != 0:
+        print(f"mmseqs createdb FAILED (exit {createdb_result.returncode}):", file=sys.stderr)
+        print(f"  stdout: {createdb_result.stdout.strip()}", file=sys.stderr)
+        print(f"  stderr: {createdb_result.stderr.strip()}", file=sys.stderr)
+        print(f"  query_fasta: {query_fasta}", file=sys.stderr)
+        raise subprocess.CalledProcessError(createdb_result.returncode, createdb_result.args)
 
     result_db = os.path.join(temp_dir, "result_db")
     print(f"Searching database (sensitivity={sensitivity}, coverage={coverage}, evalue={evalue})...", file=sys.stderr)

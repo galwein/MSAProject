@@ -39,8 +39,9 @@ def load_csv(path: str) -> dict:
             if row["status"] != "success":
                 continue
             pdb_id = row["pdb_id"]
+            ptm_val = row.get("ptm", "")
             rows[pdb_id] = {
-                "ptm": float(row["ptm"]) if row["ptm"] else math.nan,
+                "ptm": float(ptm_val) if ptm_val else math.nan,
                 "cdr3_ca_rmsd": float(row["cdr3_ca_rmsd"]) if row["cdr3_ca_rmsd"] else math.nan,
             }
     return rows

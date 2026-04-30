@@ -1,0 +1,54 @@
+flowchart TD
+    %% Input
+    A[/"Query Nanobody Sequence"/]
+
+    %% CDR3 identification
+    A --> B["Identify CDR Regions\n(IMGT Numbering)"]
+
+    %% Homology search
+    B --> C["Search for Homologous CDRs\nin Camelid Repertoire (1.4M seq)"]
+
+    %% Retrieve full sequences
+    C -->|top-k similar CDRs| D[Retrieve Corresponding\nFull-Length VH Sequences]
+
+    %% Align
+    D --> E[Multiple Sequence Alignment]
+
+    %% Structure features
+    A --> F[Template Search &\nFeature Generation]
+
+    %% Injection
+    E --> G[Replace Default MSA\nwith CDR-Enriched MSA]
+    F --> G
+
+    %% Fork — two conditions
+    G --> H1["Structure Prediction\n(CDR-Enriched MSA)"]
+    F -->|control| H2["Structure Prediction\n(Default MSA)"]
+
+    %% Compare
+    H1 --> I["Structural Accuracy\nAssessment"]
+    H2 --> I
+
+    %% Result
+    I --> J[/"CDR Loop RMSD:\nCustom vs Baseline"/]
+
+    %% Legend
+    subgraph Legend
+        direction TB
+        L1[Input]
+        L2[Processing]
+        L3[Database Search]
+        L4[Evaluation]
+    end
+
+    %% Styling
+    classDef input fill:#fff3e0,stroke:#f57c00,stroke-width:2px
+    classDef process fill:#f3e5f5,stroke:#7b1fa2,stroke-width:1px
+    classDef search fill:#e1f5fe,stroke:#0288d1,stroke-width:2px
+    classDef output fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
+
+    class A,L1 input
+    class B,D,E,F,G,L2 process
+    class C,L3 search
+    class H1,H2 process
+    class I,J,L4 output

@@ -177,7 +177,7 @@ for job_dir in "${JOB_DIRS[@]}"; do
     fi
     
     # Build the sbatch command
-    SBATCH_CMD="sbatch --killable --requeue \"$AF_SCRIPT\" \"$job_dir\" \"$OUTPUT_DIR\" \"$DB_DIR\""
+    SBATCH_CMD="sbatch \"$AF_SCRIPT\" \"$job_dir\" \"$OUTPUT_DIR\" \"$DB_DIR\""
     
     if [ "$DRY_RUN" = true ]; then
         echo "  [DRY RUN] Would execute: $SBATCH_CMD"
