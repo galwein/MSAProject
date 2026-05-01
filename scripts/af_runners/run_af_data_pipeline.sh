@@ -2,6 +2,7 @@
 
 #SBATCH --mem=20G
 #SBATCH --time=24:00:00
+#SBATCH --constraint=avx2
 #SBATCH -c 4
 
 # AF3 Data Pipeline ONLY (CPU, no inference)

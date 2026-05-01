@@ -169,8 +169,8 @@ def main():
     af_dir = Path(args.af_dir)
     xtal_dirs = [Path(d) for d in args.xtal_dir]
 
-    # Find all job directories
-    job_dirs = sorted([d for d in af_dir.iterdir() if d.is_dir() and d.name.startswith("job_")])
+    # Find all job directories (support both "job_*" and simplified naming)
+    job_dirs = sorted([d for d in af_dir.iterdir() if d.is_dir() and not d.name.startswith(".")])
     print(f"Found {len(job_dirs)} job directories in {af_dir}")
 
     fieldnames = ["pdb_id", "job_name", "status", "ptm", "ranking_score", "fit_rmsd",
@@ -180,12 +180,17 @@ def main():
 
     results = []
     for job_dir in job_dirs:
-        # Extract pdb_id from job name: job_7nxx_0_20260326_161551 -> 7nxx_0
+        # Extract pdb_id from job name
+        # Format 1: job_7nxx_0_20260326_161551 -> 7nxx_0
+        # Format 2: 7nxx_0 (simplified) -> 7nxx_0
         m = re.match(r"job_(\w+?)_(\d+)_\d{8}_\d{6}", job_dir.name)
-        if not m:
+        if m:
+            pdb_id = m.group(1) + "_" + m.group(2)
+        elif re.match(r"\w+_\d+$", job_dir.name):
+            pdb_id = job_dir.name
+        else:
             print(f"  Skipping {job_dir.name}: could not parse name")
             continue
-        pdb_id = m.group(1) + "_" + m.group(2)
 
         row = {"pdb_id": pdb_id, "job_name": job_dir.name}
 
