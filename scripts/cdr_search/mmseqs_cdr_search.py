@@ -167,31 +167,232 @@ def create_fasta_from_dataframe(df: pd.DataFrame, output_file: str) -> None:
             f.write(f">{seq_id}\n{sequence}\n")
 
 
-def create_mmseqs_db(csv_files: List[str], output_db: str, cdr_type: str = "cdr3", temp_dir: Optional[str] = None) -> str:
-    """Create an MMseqs2 database from CDR sequences in CSV files."""
+def create_mmseqs_db_streaming(
+    csv_files: List[str], output_db: str, cdr_type: str = "cdr3", temp_dir: Optional[str] = None
+) -> str:
+    """Create an MMseqs2 database from CDR sequences, streaming to avoid OOM.
+
+    Processes one CSV at a time: writes FASTA + mapping lines incrementally,
+    keeping only one CSV's data in memory at any point.
+    """
     if temp_dir is None:
         temp_dir = tempfile.mkdtemp(prefix="mmseqs_cdr_")
     else:
         os.makedirs(temp_dir, exist_ok=True)
 
-    print("Extracting CDR sequences...", file=sys.stderr)
-    df, seq_id_to_row = extract_cdr_sequences(csv_files, cdr_type=cdr_type)
-    if len(df) == 0:
+    fasta_file = os.path.join(temp_dir, "sequences.fasta")
+    mapping_file = os.path.join(temp_dir, "seq_id_mapping.jsonl")
+    seq_counter = 0
+
+    print(f"Streaming CDR extraction from {len(csv_files)} CSV files...", file=sys.stderr)
+    with open(fasta_file, "w", encoding="utf-8") as fasta_f, \
+         open(mapping_file, "w", encoding="utf-8") as map_f:
+        for csv_idx, csv_file in enumerate(csv_files):
+            if csv_idx % 100 == 0:
+                print(f"  Processing CSV {csv_idx+1}/{len(csv_files)}...", file=sys.stderr)
+            try:
+                skip = _detect_metadata_skiprows(csv_file)
+                header_df = pd.read_csv(csv_file, skiprows=skip, nrows=0)
+                cdr1_col, cdr2_col, cdr3_col = _detect_cdr_columns(header_df.columns.tolist())
+
+                if not cdr3_col:
+                    continue
+
+                usecols = [c for c in (cdr1_col, cdr2_col, cdr3_col) if c is not None]
+                chunk = pd.read_csv(csv_file, skiprows=skip, usecols=usecols, dtype=str, low_memory=False)
+                chunk = chunk[chunk[cdr3_col].notna() & (chunk[cdr3_col] != "") & (chunk[cdr3_col].str.lower() != "nan")]
+                chunk = chunk.reset_index(drop=True)
+
+                if chunk.empty:
+                    continue
+
+                cdr1_vals = chunk[cdr1_col].fillna("") if cdr1_col else pd.Series("", index=chunk.index)
+                cdr2_vals = chunk[cdr2_col].fillna("") if cdr2_col else pd.Series("", index=chunk.index)
+                cdr3_vals = chunk[cdr3_col].fillna("")
+
+                for row_idx in range(len(chunk)):
+                    cdr1_seq = cdr1_vals.iloc[row_idx]
+                    cdr2_seq = cdr2_vals.iloc[row_idx]
+                    cdr3_seq = cdr3_vals.iloc[row_idx]
+
+                    if cdr_type == "all":
+                        sequence = f"{cdr1_seq}{cdr2_seq}{cdr3_seq}"
+                    elif cdr_type == "cdr1":
+                        sequence = cdr1_seq
+                    elif cdr_type == "cdr2":
+                        sequence = cdr2_seq
+                    else:
+                        sequence = cdr3_seq
+
+                    if not sequence:
+                        continue
+
+                    seq_id = f"seq_{seq_counter}"
+                    seq_counter += 1
+
+                    # Write FASTA entry
+                    fasta_f.write(f">{seq_id}\n{sequence}\n")
+                    # Write mapping entry (one JSON object per line)
+                    map_f.write(json.dumps({
+                        "id": seq_id,
+                        "file": csv_file,
+                        "row_index": row_idx,
+                        "cdr1": cdr1_seq,
+                        "cdr2": cdr2_seq,
+                        "cdr3": cdr3_seq,
+                    }) + "\n")
+            except Exception as e:
+                print(f"Warning: Error reading {csv_file}: {e}", file=sys.stderr)
+                continue
+
+    if seq_counter == 0:
         raise ValueError("No CDR sequences found in input files")
 
-    print(f"Found {len(df)} sequences", file=sys.stderr)
-    fasta_file = os.path.join(temp_dir, "sequences.fasta")
-    create_fasta_from_dataframe(df, fasta_file)
-
-    mapping_file = os.path.join(temp_dir, "seq_id_mapping.json")
-    with open(mapping_file, "w", encoding="utf-8") as f:
-        json.dump(seq_id_to_row, f, indent=2)
-
-    print(f"Creating MMseqs2 database: {output_db}...", file=sys.stderr)
+    print(f"Extracted {seq_counter} sequences. Creating MMseqs2 database...", file=sys.stderr)
     subprocess.run([MMSEQS, "createdb", fasta_file, output_db], capture_output=True, text=True, check=True)
     print(f"Database created successfully: {output_db}", file=sys.stderr)
-    print(f"Mapping file saved to: {mapping_file}", file=sys.stderr)
+    print(f"Mapping file (JSONL): {mapping_file}", file=sys.stderr)
     return mapping_file
+
+
+def _read_line_by_number(filepath: str, line_num_0based: int) -> str:
+    """Read a specific line from a large JSONL file using a byte-offset index.
+
+    Requires a companion .idx file (built by build_jsonl_index.py) containing
+    8-byte little-endian offsets for each line. Falls back to chunk-based
+    scanning if no index exists.
+    """
+    import struct
+
+    idx_path = os.path.realpath(filepath) + ".idx"
+    if not os.path.exists(idx_path):
+        # Try the non-resolved path as well (backwards compat)
+        idx_path = filepath + ".idx"
+    if os.path.exists(idx_path):
+        # O(1) lookup via pre-built index
+        with open(idx_path, "rb") as idx_f:
+            idx_f.seek(line_num_0based * 8)
+            raw = idx_f.read(8)
+            if len(raw) < 8:
+                return ""
+            offset = struct.unpack("<Q", raw)[0]
+        with open(filepath, "rb") as f:
+            f.seek(offset)
+            line = f.readline()
+            return line.decode("utf-8").strip()
+
+    # Fallback: chunk-based scan (slow for large files on NFS)
+    print(f"  WARNING: no .idx index for {filepath} — scanning sequentially (slow)", file=sys.stderr)
+    CHUNK = 64 * 1024 * 1024
+    target = line_num_0based
+    counted = 0
+    with open(filepath, "rb") as f:
+        while True:
+            chunk = f.read(CHUNK)
+            if not chunk:
+                return ""
+            newlines_in_chunk = chunk.count(b"\n")
+            if counted + newlines_in_chunk > target:
+                offset = 0
+                remaining = target - counted
+                for _ in range(remaining):
+                    offset = chunk.index(b"\n", offset) + 1
+                end = chunk.find(b"\n", offset)
+                if end == -1:
+                    line_start = chunk[offset:]
+                    extra = f.read(CHUNK)
+                    end2 = extra.find(b"\n")
+                    if end2 == -1:
+                        return (line_start + extra).decode("utf-8")
+                    return (line_start + extra[:end2]).decode("utf-8")
+                return chunk[offset:end].decode("utf-8")
+            counted += newlines_in_chunk
+    return ""
+
+
+def load_mapping(mapping_file: str, target_ids: Optional[set] = None) -> Dict[str, Dict[str, object]]:
+    """Load a mapping file in either JSON or JSONL format.
+
+    Format is detected by file extension: .jsonl → line-delimited JSON,
+    .json → single JSON object.
+
+    If target_ids is provided, only entries with matching IDs are loaded.
+    For JSONL with sequential IDs (seq_0, seq_1, ...), uses chunk-based
+    binary reads to jump to specific lines efficiently on NFS.
+    """
+    is_jsonl = mapping_file.endswith(".jsonl")
+
+    # Fast return for empty target set (no hits to look up)
+    if target_ids is not None and len(target_ids) == 0:
+        return {}
+
+    if not is_jsonl:
+        # Legacy single-JSON format — load entire file
+        with open(mapping_file, "r", encoding="utf-8") as f:
+            full = json.load(f)
+        if target_ids is not None:
+            return {k: v for k, v in full.items() if k in target_ids}
+        return full
+
+    # JSONL format with sequential IDs: extract specific lines by number
+    if target_ids is not None and len(target_ids) > 0:
+        # Parse line numbers from seq_N IDs
+        line_numbers = {}  # 0-based line_num → target_id
+        fallback_ids = set()
+        for tid in target_ids:
+            if tid.startswith("seq_"):
+                try:
+                    n = int(tid[4:])
+                    line_numbers[n] = tid
+                except ValueError:
+                    fallback_ids.add(tid)
+            else:
+                fallback_ids.add(tid)
+
+        mapping = {}
+
+        if line_numbers:
+            # Read target lines using fast chunk-based binary seek
+            for line_num, tid in sorted(line_numbers.items()):
+                line_content = _read_line_by_number(mapping_file, line_num)
+                if line_content:
+                    entry = json.loads(line_content)
+                    mapping[entry["id"]] = entry
+                else:
+                    print(f"  WARNING: could not read line {line_num} for {tid}", file=sys.stderr)
+
+        # Handle any non-sequential IDs with streaming fallback
+        if fallback_ids:
+            with open(mapping_file, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    entry = json.loads(line)
+                    if entry["id"] in fallback_ids:
+                        mapping[entry["id"]] = entry
+                        if len(mapping) == len(target_ids):
+                            break
+        return mapping
+
+    # No target filter — stream everything (rare, avoid for large files)
+    mapping = {}
+    with open(mapping_file, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            entry = json.loads(line)
+            mapping[entry["id"]] = entry
+    return mapping
+
+
+def create_mmseqs_db(csv_files: List[str], output_db: str, cdr_type: str = "cdr3", temp_dir: Optional[str] = None) -> str:
+    """Create an MMseqs2 database from CDR sequences in CSV files.
+
+    Uses streaming mode to avoid loading all CSVs into memory at once.
+    """
+    return create_mmseqs_db_streaming(csv_files, output_db, cdr_type=cdr_type, temp_dir=temp_dir)
 
 
 def search_mmseqs_db(
@@ -202,7 +403,7 @@ def search_mmseqs_db(
     sensitivity: float = 7.5,
     coverage: float = 0.5,
     identity: float = 0.0,
-    evalue: float = 100.0,
+    evalue: float = 100000.0,
     max_seqs: int = 10000,
     exhaustive_search: bool = False,
     kmer_length: int = 0,
@@ -214,9 +415,7 @@ def search_mmseqs_db(
     else:
         os.makedirs(temp_dir, exist_ok=True)
 
-    with open(mapping_file, "r", encoding="utf-8") as f:
-        seq_id_to_row = json.load(f)
-
+    # --- Run MMseqs2 search first (before loading mapping) ---
     query_fasta = os.path.join(temp_dir, "query.fasta")
     with open(query_fasta, "w", encoding="utf-8") as f:
         for query_id, sequence in query_sequences.items():
@@ -265,37 +464,44 @@ def search_mmseqs_db(
         check=True,
     )
 
-    print("Mapping results to full entries...", file=sys.stderr)
-    results = []
-
+    # --- Parse result.tsv to collect hit target_ids ---
+    hit_rows = []  # (query_id, target_id, identity, coverage)
+    needed_ids = set()
     with open(result_tsv, "r", encoding="utf-8") as f:
         for line in f:
             fields = line.strip().split("\t")
             if len(fields) < 3:
                 continue
-            query_id = fields[0]
             target_id = fields[1]
-            identity_val = float(fields[2])
-            coverage_val = float(fields[3]) if len(fields) > 3 else 0.0
+            needed_ids.add(target_id)
+            hit_rows.append((fields[0], target_id, float(fields[2]),
+                             float(fields[3]) if len(fields) > 3 else 0.0))
 
-            if target_id not in seq_id_to_row:
+    print(f"Mapping {len(hit_rows)} hits ({len(needed_ids)} unique targets) to full entries...", file=sys.stderr)
+
+    # --- Load only needed entries from mapping (streaming for large JSONL) ---
+    seq_id_to_row = load_mapping(mapping_file, target_ids=needed_ids)
+
+    results = []
+    for query_id, target_id, identity_val, coverage_val in hit_rows:
+        if target_id not in seq_id_to_row:
+            continue
+        mapping = seq_id_to_row[target_id]
+        csv_file = str(mapping["file"])
+        row_idx = int(mapping["row_index"])
+
+        with CsvDictReader(csv_file) as reader:
+            rows = list(reader)
+            if row_idx >= len(rows):
                 continue
-            mapping = seq_id_to_row[target_id]
-            csv_file = str(mapping["file"])
-            row_idx = int(mapping["row_index"])
-
-            with CsvDictReader(csv_file) as reader:
-                rows = list(reader)
-                if row_idx >= len(rows):
-                    continue
-                full_row = rows[row_idx].copy()
-                full_row["query_id"] = query_id
-                full_row["match_identity"] = identity_val
-                full_row["match_coverage"] = coverage_val
-                full_row["matched_cdr1"] = mapping.get("cdr1", "")
-                full_row["matched_cdr2"] = mapping.get("cdr2", "")
-                full_row["matched_cdr3"] = mapping.get("cdr3", "")
-                results.append(full_row)
+            full_row = rows[row_idx].copy()
+            full_row["query_id"] = query_id
+            full_row["match_identity"] = identity_val
+            full_row["match_coverage"] = coverage_val
+            full_row["matched_cdr1"] = mapping.get("cdr1", "")
+            full_row["matched_cdr2"] = mapping.get("cdr2", "")
+            full_row["matched_cdr3"] = mapping.get("cdr3", "")
+            results.append(full_row)
 
     if results:
         pd.DataFrame(results).to_csv(output_file, index=False)
@@ -314,8 +520,8 @@ def _add_search_params(p: argparse.ArgumentParser) -> None:
                    help="Min query-coverage fraction (--cov-mode 2); 0.5 drops ~1%% of hits vs 0.0")
     p.add_argument("--identity", type=float, default=0.0,
                    help="Minimum sequence identity threshold")
-    p.add_argument("--evalue", type=float, default=100.0,
-                   help="E-value cutoff; use 100 for CDR searches (short alignments have high e-values by definition)")
+    p.add_argument("--evalue", type=float, default=100000.0,
+                   help="E-value cutoff; use high values (100000) for large DBs since e-value scales with DB size")
     p.add_argument("--max-seqs", type=int, default=10000,
                    help="Max sequences passed from prefilter stage")
     p.add_argument("--exhaustive-search", action="store_true", default=False,
@@ -341,7 +547,7 @@ def run_multi_cdr_search(
     sensitivity: float = 7.5,
     coverage: float = 0.5,
     identity: float = 0.0,
-    evalue: float = 100.0,
+    evalue: float = 100000.0,
     max_seqs: int = 10000,
     exhaustive_search: bool = False,
     kmer_length: int = 0,

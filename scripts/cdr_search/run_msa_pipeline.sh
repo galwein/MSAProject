@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --job-name=msa_pipeline
-#SBATCH --mem=16G
+#SBATCH --mem=32G
 #SBATCH --cpus-per-task=4
 #SBATCH --time=8:00:00
 #SBATCH --output=results/%x_%j.out
@@ -84,20 +84,29 @@ if [ "$CDR3_LEN" -lt 8 ]; then
 fi
 
 # DB paths (built by build_cdr_dbs.sh)
+# Supports both .json (legacy) and .jsonl (streaming) mapping formats
+_find_mapping() {
+    local base="$1"
+    if [ -f "${base}.jsonl" ]; then echo "${base}.jsonl"
+    elif [ -f "${base}.json" ]; then echo "${base}.json"
+    else echo "${base}.json"  # fallback, will fail at search time with clear error
+    fi
+}
+
 if [ -n "$DB_NAME" ]; then
     CDR1_DB="mmseqs_cdr_db/cdr1_db_${DB_NAME}"
-    CDR1_MAP="mmseqs_cdr_db/cdr1_${DB_NAME}_mapping.json"
+    CDR1_MAP=$(_find_mapping "mmseqs_cdr_db/cdr1_${DB_NAME}_mapping")
     CDR2_DB="mmseqs_cdr_db/cdr2_db_${DB_NAME}"
-    CDR2_MAP="mmseqs_cdr_db/cdr2_${DB_NAME}_mapping.json"
+    CDR2_MAP=$(_find_mapping "mmseqs_cdr_db/cdr2_${DB_NAME}_mapping")
     CDR3_DB="mmseqs_cdr_db/cdr3_db_${DB_NAME}"
-    CDR3_MAP="mmseqs_cdr_db/cdr3_${DB_NAME}_mapping.json"
+    CDR3_MAP=$(_find_mapping "mmseqs_cdr_db/cdr3_${DB_NAME}_mapping")
 else
     CDR1_DB="mmseqs_cdr_db/cdr1_db"
-    CDR1_MAP="mmseqs_cdr_db/cdr1_mapping.json"
+    CDR1_MAP=$(_find_mapping "mmseqs_cdr_db/cdr1_mapping")
     CDR2_DB="mmseqs_cdr_db/cdr2_db"
-    CDR2_MAP="mmseqs_cdr_db/cdr2_mapping.json"
+    CDR2_MAP=$(_find_mapping "mmseqs_cdr_db/cdr2_mapping")
     CDR3_DB="mmseqs_cdr_db/cdr3_db_all"
-    CDR3_MAP="mmseqs_cdr_db/cdr3_mapping.json"
+    CDR3_MAP=$(_find_mapping "mmseqs_cdr_db/cdr3_mapping")
 fi
 
 # ==============================================================================
@@ -147,7 +156,10 @@ if [ -z "$CDR1_ARGS" ] && [ -z "$CDR2_ARGS" ] && [ -z "$CDR3_ARGS" ]; then
 fi
 
 # Build search-mode-specific flags
-SEARCH_FLAGS="--sensitivity 7.5 --coverage 0.0 --evalue 100"
+# E-value must scale with DB size (e-value = p_value × db_size).
+# For the old 1.4M DB, --evalue 100 worked. For 130M+ DBs, we need ~10000.
+# Use 100000 to be safe across all DB sizes since we filter by identity downstream.
+SEARCH_FLAGS="--sensitivity 7.5 --coverage 0.0 --evalue 100000"
 case "$SEARCH_MODE" in
     exhaustive)
         SEARCH_FLAGS="$SEARCH_FLAGS --exhaustive-search"
