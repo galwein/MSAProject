@@ -352,14 +352,42 @@ def load_mapping(mapping_file: str, target_ids: Optional[set] = None) -> Dict[st
         mapping = {}
 
         if line_numbers:
-            # Read target lines using fast chunk-based binary seek
-            for line_num, tid in sorted(line_numbers.items()):
-                line_content = _read_line_by_number(mapping_file, line_num)
-                if line_content:
-                    entry = json.loads(line_content)
-                    mapping[entry["id"]] = entry
-                else:
-                    print(f"  WARNING: could not read line {line_num} for {tid}", file=sys.stderr)
+            # Batch read: keep file handles open for all lookups (avoids NFS open/close overhead)
+            import struct
+            idx_path = os.path.realpath(mapping_file) + ".idx"
+            if not os.path.exists(idx_path):
+                idx_path = mapping_file + ".idx"
+
+            if os.path.exists(idx_path):
+                sorted_items = sorted(line_numbers.items())
+                total = len(sorted_items)
+                with open(idx_path, "rb") as idx_f, open(mapping_file, "rb") as data_f:
+                    for i, (line_num, tid) in enumerate(sorted_items):
+                        idx_f.seek(line_num * 8)
+                        raw = idx_f.read(8)
+                        if len(raw) < 8:
+                            print(f"  WARNING: could not read index for line {line_num} ({tid})", file=sys.stderr)
+                            continue
+                        offset = struct.unpack("<Q", raw)[0]
+                        data_f.seek(offset)
+                        line = data_f.readline().decode("utf-8").strip()
+                        if line:
+                            entry = json.loads(line)
+                            mapping[entry["id"]] = entry
+                        else:
+                            print(f"  WARNING: empty line at {line_num} for {tid}", file=sys.stderr)
+                        if (i + 1) % 500 == 0:
+                            print(f"  Mapped {i+1}/{total} entries...", file=sys.stderr)
+                print(f"  Mapped {total}/{total} entries (done).", file=sys.stderr)
+            else:
+                # No index — fall back to per-entry lookup
+                for line_num, tid in sorted(line_numbers.items()):
+                    line_content = _read_line_by_number(mapping_file, line_num)
+                    if line_content:
+                        entry = json.loads(line_content)
+                        mapping[entry["id"]] = entry
+                    else:
+                        print(f"  WARNING: could not read line {line_num} for {tid}", file=sys.stderr)
 
         # Handle any non-sequential IDs with streaming fallback
         if fallback_ids:
@@ -482,19 +510,38 @@ def search_mmseqs_db(
     # --- Load only needed entries from mapping (streaming for large JSONL) ---
     seq_id_to_row = load_mapping(mapping_file, target_ids=needed_ids)
 
-    results = []
+    # Group hits by CSV file to avoid re-reading the same file thousands of times
+    from collections import defaultdict
+    csv_groups = defaultdict(list)  # csv_file → [(query_id, target_id, identity, coverage, row_idx, mapping)]
     for query_id, target_id, identity_val, coverage_val in hit_rows:
         if target_id not in seq_id_to_row:
             continue
         mapping = seq_id_to_row[target_id]
         csv_file = str(mapping["file"])
         row_idx = int(mapping["row_index"])
+        csv_groups[csv_file].append((query_id, target_id, identity_val, coverage_val, row_idx, mapping))
 
+    print(f"Reconstructing sequences from {len(csv_groups)} CSV files...", file=sys.stderr)
+
+    results = []
+    for csv_i, (csv_file, hits_in_file) in enumerate(csv_groups.items(), 1):
+        needed_rows = {h[4] for h in hits_in_file}  # set of row indices needed
+        max_row = max(needed_rows)
+
+        # Read CSV once, extracting only needed rows
+        row_data = {}
         with CsvDictReader(csv_file) as reader:
-            rows = list(reader)
-            if row_idx >= len(rows):
+            for i, row in enumerate(reader):
+                if i in needed_rows:
+                    row_data[i] = row
+                if i >= max_row:
+                    break
+
+        # Build results from cached rows
+        for query_id, target_id, identity_val, coverage_val, row_idx, mapping in hits_in_file:
+            if row_idx not in row_data:
                 continue
-            full_row = rows[row_idx].copy()
+            full_row = row_data[row_idx].copy()
             full_row["query_id"] = query_id
             full_row["match_identity"] = identity_val
             full_row["match_coverage"] = coverage_val
@@ -502,6 +549,9 @@ def search_mmseqs_db(
             full_row["matched_cdr2"] = mapping.get("cdr2", "")
             full_row["matched_cdr3"] = mapping.get("cdr3", "")
             results.append(full_row)
+
+        if csv_i % 10 == 0 or csv_i == len(csv_groups):
+            print(f"  Processed {csv_i}/{len(csv_groups)} CSV files ({len(results)} results so far)...", file=sys.stderr)
 
     if results:
         pd.DataFrame(results).to_csv(output_file, index=False)
