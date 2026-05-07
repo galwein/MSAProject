@@ -1,8 +1,8 @@
 #!/bin/bash
 #SBATCH --job-name=build_cdr_dbs
-#SBATCH --mem=32G
+#SBATCH --mem=16G
 #SBATCH --cpus-per-task=4
-#SBATCH --time=12:00:00
+#SBATCH --time=24:00:00
 #SBATCH --output=mmseqs_cdr_db/slurm_%j.out
 #SBATCH --error=mmseqs_cdr_db/slurm_%j.err
 #SBATCH --constraint=avx2
@@ -68,8 +68,14 @@ python3 $SCRIPT create-db "${CSV_FILES[@]}" \
     --output-db "mmseqs_cdr_db/${DB_PATH}" \
     --cdr-type "$CDR_TYPE" \
     --temp-dir "mmseqs_cdr_db/${CDR_TYPE}_${DB_NAME}_tmp"
-cp "mmseqs_cdr_db/${CDR_TYPE}_${DB_NAME}_tmp/seq_id_mapping.json" "mmseqs_cdr_db/${CDR_TYPE}_${DB_NAME}_mapping.json"
-echo "${CDR_TYPE^^} mapping saved to: mmseqs_cdr_db/${CDR_TYPE}_${DB_NAME}_mapping.json"
+# Copy mapping (supports both .json legacy and .jsonl streaming format)
+if [ -f "mmseqs_cdr_db/${CDR_TYPE}_${DB_NAME}_tmp/seq_id_mapping.jsonl" ]; then
+    cp "mmseqs_cdr_db/${CDR_TYPE}_${DB_NAME}_tmp/seq_id_mapping.jsonl" "mmseqs_cdr_db/${CDR_TYPE}_${DB_NAME}_mapping.jsonl"
+    echo "${CDR_TYPE^^} mapping saved to: mmseqs_cdr_db/${CDR_TYPE}_${DB_NAME}_mapping.jsonl"
+elif [ -f "mmseqs_cdr_db/${CDR_TYPE}_${DB_NAME}_tmp/seq_id_mapping.json" ]; then
+    cp "mmseqs_cdr_db/${CDR_TYPE}_${DB_NAME}_tmp/seq_id_mapping.json" "mmseqs_cdr_db/${CDR_TYPE}_${DB_NAME}_mapping.json"
+    echo "${CDR_TYPE^^} mapping saved to: mmseqs_cdr_db/${CDR_TYPE}_${DB_NAME}_mapping.json"
+fi
 
 echo "=============================="
 echo "Done."

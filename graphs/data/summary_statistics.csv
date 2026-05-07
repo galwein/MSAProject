@@ -1,0 +1,6 @@
+"Condition","Framework (mean)","Framework (med)","CDR1 (mean)","CDR1 (med)","CDR2 (mean)","CDR2 (med)","CDR3 (mean)","CDR3 (med)","N"
+"Baseline",1.4,1.08,1.79,1.52,1.04,0.8,2.47,1.59,60
+"Custom MSA",1.31,1.23,1.66,1.37,1.1,0.93,2.49,2.32,23
+"Merged MSA",1.22,1.08,1.32,1.08,1.05,0.9,2.29,2.2,23
+"Baseline (shared)",1.08,1.04,1.35,1,0.92,0.85,1.98,1.66,20
+"Custom MSA (shared)",1.31,1.19,1.49,1.32,1.07,0.91,2.54,2.34,20
