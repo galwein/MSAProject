@@ -12,6 +12,7 @@
 - Do not add pipeline documentation or design docs unless explicitly asked; the user asks for them separately.
 - When files on the CloudMounter time out, report metadata (file sizes from `ls -la`) as a useful proxy before giving up.
 - **Always look for existing scripts first** before writing new ones. Prefer expanding an existing capability over creating from scratch.
+- When launching subagents that may modify data or files, instruct them to **audit only and pause for approval** before producing fixes. The user wants to inspect findings before any auto-fix is applied.
 
 ## Project Overview
 
@@ -69,8 +70,8 @@ Gateway nodes have SLURM only via login shell (`bash -l`), not default zsh.
 │   ├── af_runners/                     # SLURM scripts for AF3 inference
 │   ├── analysis/                       # compare_runs.py, RMSD scripts
 │   ├── cdr_search/                     # MMseqs2 CDR search + MSA pipeline
-│   ├── msa_builder/                    # A3M construction (matches_to_fasta.py, build_a3m.py, inject_msa_to_af3_json.py)
-│   ├── inject_templates.py     # Job assembly: MSA + templates + FWR4 fix
+│   ├── inference/                      # End-to-end inference wrappers + user guide (see scripts/inference/README.md)
+│   ├── msa_builder/                    # A3M construction + assembly: matches_to_fasta.py, build_a3m.py, inject_msa_to_af3_json.py, patch_missing_msa_fields.py
 │   └── tools/                          # Utilities
 └── venvs/
 ```
@@ -79,9 +80,13 @@ Gateway nodes have SLURM only via login shell (`bash -l`), not default zsh.
 
 1. **CDR3 Search**: `scripts/cdr_search/mmseqs_cdr_search.py` — searches CDR3 against OAS DB
 2. **MSA Build**: `scripts/msa_builder/matches_to_fasta.py` + `build_a3m.py` — FASTA → mafft → A3M
-3. **Job Assembly**: `scripts/inject_templates.py` — injects A3M + baseline templates into job JSON
-4. **AF3 Inference**: `scripts/af_runners/run_af3_msa1984csv.sh` — GPU inference on phoenix
+3. **Job Assembly**: `scripts/msa_builder/inject_msa_to_af3_json.py --templates-from <baseline_data.json>` then `scripts/msa_builder/patch_missing_msa_fields.py` — injects A3M + baseline templates into job JSON and back-fills `pairedMsa=""` / `templates=[]` if missing
+4. **AF3 Inference**: `scripts/af_runners/run_af_gpu_on_all_jobs.sh -i <jobs> -o <out>` — GPU inference on phoenix
 5. **Analysis**: `scripts/analysis/compare_runs.py` — RMSD comparison + grid plots
+
+For end-to-end inference on a brand-new nanobody (using the pre-built DBs),
+use `scripts/inference/` — six wrappers that chain steps 1–5 with safe
+defaults and a copy-paste user guide.
 
 ## Sequence Sources (Source of Truth)
 
@@ -95,7 +100,7 @@ Gateway nodes have SLURM only via login shell (`bash -l`), not default zsh.
 1. **Templates are required**: AF3 requires `templates` field when `unpairedMsa` is provided. Get templates from baseline inference `_data.json` (e.g., `results/inference_subset36/{pdb}/{pdb}_data.json`).
 2. **`pairedMsa` must be present** (can be empty string `""`).
 3. **A3M first sequence must exactly equal the job JSON's `sequence`** — otherwise AF3 raises ValueError.
-4. Use `scripts/inject_templates.py` for assembly (handles all of the above + FWR4 fix).
+4. Use `scripts/msa_builder/inject_msa_to_af3_json.py --templates-from <baseline_data.json>` for assembly, then `scripts/msa_builder/patch_missing_msa_fields.py` as a safety net for the `pairedMsa`/`templates` fields. (Note: an older `scripts/inject_templates.py` was referenced historically but does not exist in the repo — use the two-step path above. The end-to-end wrapper `scripts/inference/04_inject_msa.sh` does this for you.)
 
 ## Key Parameters
 
@@ -111,6 +116,7 @@ Gateway nodes have SLURM only via login shell (`bash -l`), not default zsh.
 - `fwr4_aa` column is consistently empty in OAS camel AIRR data; it must be in `OPTIONAL_REGION_COLS`, not required.
 - `poc_db_comparison.py` had a hardcoded `--cov-mode 1` bug (fixed); cov-mode 1 made CDR3-vs-full-seq search impossible.
 - CSV reconstruction over NFS is slow (~2.5h for 3000 hits across 200 files).
+- **7q6c_0 wrong-chain crystal (fixed 2026-05-13)**: 7Q6C contains *two distinct nanobodies* (chains H and K). The crystal-extraction pipeline took chain H but the FASTA-extraction pipeline took chain K, so AF3 predicted chain K's structure while RMSD was computed against chain H's coordinates. Symptom was a wildly outlier `custom_cdr3_ca_rmsd = 5.97 Å` (baseline 0.65 Å) for 7q6c_0. **Fix**: replaced `data/benchAbsGray/Xtal/nanobody/bound/renum_7q6c_0.pdb` with chain K from RCSB (renamed to chain H, renumbered 1..N). Original backed up as `bound/renum_7q6c_0.pdb.bak_chainH_2026-05-13`. Both the cluster and local `rmsd_comparison_all_conditions.csv` patched. Audit confirmed this was the only such mismatch across the dataset (35 OK / 1 MISMATCH / 33 NO_DATA). See `2026-05-13.md` daily summary and `structure_examples/dataset_audit/audit_report.md`.
 
 ## Learned Workspace Facts
 
@@ -121,3 +127,6 @@ Gateway nodes have SLURM only via login shell (`bash -l`), not default zsh.
 - Test CDR3 query used throughout POC: `ARAGEGRSWYPGYYYGMDY` (nanobody `7ox1_0`, CDR3H3, from SAbDab test set).
 - Wiki lives at `MSAproject.wiki/` (sibling repo); daily summaries at `MSAproject.wiki/daily_summaries/`.
 - Previous BenchFold dataset archived to `data/legacy_benchfold/` (not used, kept for reference).
+- **`renum_*.pdb` files are sequentially numbered 1..N along chain H** — no gaps, no insertion codes, chain ID normalized to `H`. This is *not* a Kabat/Chothia/IMGT-numbered scheme. Strictly speaking the RMSD script doesn't need this (it pairs residues by positional index), but renumbering enables consistent residue selections across the dataset for visualization and post-hoc analysis.
+- **CDR3 boundaries are not at fixed residue numbers** despite the renumbering. For typical nanobody framework lengths, CDR3 lands around residue 93–102, but this depends on the lengths of FWR1/CDR1/FWR2/CDR2/FWR3 in that specific nanobody. For batch operations (renders, selections), always derive CDR3 range per target via `cdr_indices_from_abnumber(seq)` or by scanning the `YYC…WG.G` motif — don't hardcode H/93-102.
+- **Multi-nanobody PDB hazard**: a PDB entry can contain more than one distinct nanobody chain (e.g. 7Q6C has chains H and K, two different VHHs). When the crystal-extraction and FASTA-extraction pipelines disagree on which chain to take for the `_0` label, RMSD numbers become meaningless. Audit found 7q6c_0 was the only such case in benchAbsGray. If extending the dataset, run the audit again — see `structure_examples/dataset_audit/`.
