@@ -4,6 +4,7 @@
 
 library(ggplot2)
 library(dplyr)
+options(bitmapType = "cairo")
 
 rmsd <- read.csv("data/rmsd_comparison_all_conditions.csv")
 msa  <- read.csv("data/msa_depth_estimated.csv")
@@ -40,10 +41,10 @@ p1 <- ggplot(plot_data, aes(x = estimated_msa_depth, y = cdr3_rmsd, color = cond
     x = "Estimated MSA Depth (log scale)",
     y = "CDR3 Ca RMSD (Å)"
   ) +
-  theme_minimal(base_size = 14) +
+  theme_minimal(base_size = 18) +
   theme(
     legend.position = "top",
-    plot.title = element_text(face = "bold", size = 16)
+    plot.title = element_text(face = "bold", size = 22)
   )
 
 # Plot B: Delta RMSD vs MSA depth
@@ -57,17 +58,17 @@ p2 <- ggplot(delta_data, aes(x = estimated_msa_depth, y = delta_cdr3)) +
                      labels = c("TRUE" = "Improved", "FALSE" = "Worsened"),
                      name = NULL) +
   annotate("text", x = max(delta_data$estimated_msa_depth) * 0.8, y = max(delta_data$delta_cdr3) * 0.9,
-           label = paste0("r = ", round(cor_val, 2)), size = 4.5, fontface = "italic") +
+           label = paste0("r = ", round(cor_val, 2)), size = 6.5, fontface = "italic") +
   labs(
     title = "CDR3 Improvement vs MSA Depth",
     subtitle = "Negative = Custom MSA improved over Baseline",
-    x = "Estimated MSA Depth (sequences)",
-    y = "Delta-RMSD (Å) - Custom minus Baseline"
+    x = "MSA depth (sequences)",
+    y = "ΔCα RMSD, Custom − Baseline (Å)"
   ) +
-  theme_minimal(base_size = 14) +
+  theme_minimal(base_size = 18) +
   theme(
     legend.position = "top",
-    plot.title = element_text(face = "bold", size = 16)
+    plot.title = element_text(face = "bold", size = 22)
   )
 
 ggsave("04a_cdr3_rmsd_vs_msa_depth.pdf", p1, width = 8, height = 6)

@@ -4,6 +4,7 @@
 
 library(ggplot2)
 library(dplyr)
+options(bitmapType = "cairo")
 
 df <- read.csv("data/rmsd_comparison_all_conditions.csv")
 
@@ -26,19 +27,16 @@ p <- ggplot(shared, aes(x = baseline_cdr3_ca_rmsd, y = custom_cdr3_ca_rmsd)) +
     name = NULL
   ) +
   coord_equal(xlim = c(0, max_val), ylim = c(0, max_val)) +
-  annotate("text", x = max_val * 0.95, y = max_val * 0.08,
-           label = paste0("Improved: ", improved, "/", total, "\nWorsened: ", worsened, "/", total),
-           hjust = 1, size = 4, fontface = "italic") +
   labs(
-    title = "CDR3 Ca RMSD: Baseline vs Custom MSA",
-    subtitle = "Points below diagonal = Custom MSA improved prediction",
-    x = "Baseline CDR3 Ca RMSD (Å)",
-    y = "Custom MSA CDR3 Ca RMSD (Å)"
+    title = "CDR3 RMSD: baseline vs custom",
+    subtitle = "Below diagonal = custom improved",
+    x = "Baseline CDR3 Cα RMSD (Å)",
+    y = "Custom-MSA CDR3 Cα RMSD (Å)"
   ) +
-  theme_minimal(base_size = 14) +
+  theme_minimal(base_size = 22) +
   theme(
     legend.position = "top",
-    plot.title = element_text(face = "bold", size = 16)
+    plot.title = element_text(face = "bold", size = 20)
   )
 
 ggsave("02_scatter_baseline_vs_custom_cdr3.pdf", p, width = 7, height = 7)

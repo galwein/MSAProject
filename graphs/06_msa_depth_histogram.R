@@ -4,6 +4,7 @@
 
 library(ggplot2)
 library(dplyr)
+options(bitmapType = "cairo")
 
 msa <- read.csv("data/msa_depth_estimated.csv")
 
@@ -17,16 +18,16 @@ p <- ggplot(msa_with_hits, aes(x = estimated_msa_depth)) +
   annotate("text", x = median(msa_with_hits$estimated_msa_depth) + 30,
            y = Inf, vjust = 2, hjust = 0,
            label = paste0("Median = ", round(median(msa_with_hits$estimated_msa_depth))),
-           color = "#E15759", size = 4.5, fontface = "italic") +
+           color = "#E15759", size = 6.5, fontface = "italic") +
   labs(
     title = "Distribution of Custom MSA Depth",
     subtitle = paste0("Across ", nrow(msa_with_hits), " targets with CDR3 hits in OAS camel DB"),
-    x = "Estimated Number of MSA Sequences",
-    y = "Number of Targets"
+    x = "MSA depth (sequences)",
+    y = "Count"
   ) +
-  theme_minimal(base_size = 14) +
+  theme_minimal(base_size = 18) +
   theme(
-    plot.title = element_text(face = "bold", size = 16)
+    plot.title = element_text(face = "bold", size = 22)
   )
 
 ggsave("06_msa_depth_histogram.pdf", p, width = 8, height = 5)

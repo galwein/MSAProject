@@ -57,30 +57,46 @@ def find_xtal(xtal_dirs: List[Path], pdb_id: str) -> Optional[Path]:
     return None
 
 
+def _find_best_from_ranking(base_dir: Path, ranking: Path) -> Tuple[Optional[Path], Optional[int], Optional[int]]:
+    """Parse ranking CSV and return the best model CIF under base_dir."""
+    best_score = -1
+    best_seed, best_sample = 1, 0
+    with open(ranking) as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            score = float(row["ranking_score"])
+            if score > best_score:
+                best_score = score
+                best_seed = int(row["seed"])
+                best_sample = int(row["sample"])
+    subdir = base_dir / f"seed-{best_seed}_sample-{best_sample}"
+    cifs = list(subdir.glob("*.cif"))
+    if cifs:
+        return cifs[0], best_seed, best_sample
+    return None, None, None
+
+
 def find_best_model(job_dir: Path) -> Tuple[Optional[Path], Optional[int], Optional[int]]:
     """Find the model CIF file in a job directory.
-    Returns (cif_path, best_seed, best_sample). seed/sample are None for single-model jobs."""
+    Returns (cif_path, best_seed, best_sample). seed/sample are None for single-model jobs.
+    Handles extra nesting (e.g. target/target/model.cif) by recursing one level."""
     # Single model CIF (nb-alone jobs)
     cifs = list(job_dir.glob("*_model.cif"))
     if cifs:
         return cifs[0], None, None
+    # Check for nested directory with same name (AF3 MSA output structure)
+    nested = job_dir / job_dir.name
+    if nested.is_dir():
+        nested_cifs = list(nested.glob("*_model.cif"))
+        if nested_cifs:
+            return nested_cifs[0], None, None
+        nested_ranking = nested / (nested.name + "_ranking_scores.csv")
+        if nested_ranking.exists():
+            return _find_best_from_ranking(nested, nested_ranking)
     # Seed/sample subdirectories — find best from ranking CSV
     ranking = job_dir / (job_dir.name + "_ranking_scores.csv")
     if ranking.exists():
-        best_score = -1
-        best_seed, best_sample = 1, 0
-        with open(ranking) as f:
-            reader = csv.DictReader(f)
-            for row in reader:
-                score = float(row["ranking_score"])
-                if score > best_score:
-                    best_score = score
-                    best_seed = int(row["seed"])
-                    best_sample = int(row["sample"])
-        subdir = job_dir / f"seed-{best_seed}_sample-{best_sample}"
-        cifs = list(subdir.glob("*.cif"))
-        if cifs:
-            return cifs[0], best_seed, best_sample
+        return _find_best_from_ranking(job_dir, ranking)
     return None, None, None
 
 
@@ -89,12 +105,19 @@ def extract_confidence_metrics(job_dir: Path, best_seed: Optional[int] = None,
     """Extract pTM and ranking_score from AF3 summary confidence JSON."""
     metrics = {"ptm": math.nan, "ranking_score": math.nan}
 
+    # Search in job_dir and nested dir (for AF3 MSA output structure)
+    search_dirs = [job_dir]
+    nested = job_dir / job_dir.name
+    if nested.is_dir():
+        search_dirs.insert(0, nested)
+
     candidates = []
-    if best_seed is not None and best_sample is not None:
-        subdir = job_dir / f"seed-{best_seed}_sample-{best_sample}"
-        candidates.extend(subdir.glob("*_summary_confidences*.json"))
-    candidates.extend(job_dir.glob("*_summary_confidences.json"))
-    candidates.extend(job_dir.glob("*_summary_confidences_*.json"))
+    for d in search_dirs:
+        if best_seed is not None and best_sample is not None:
+            subdir = d / f"seed-{best_seed}_sample-{best_sample}"
+            candidates.extend(subdir.glob("*_summary_confidences*.json"))
+        candidates.extend(d.glob("*_summary_confidences.json"))
+        candidates.extend(d.glob("*_summary_confidences_*.json"))
 
     for conf_file in candidates:
         try:

@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AF3 MSA Injection — 3-Way RMSD Comparison</title>
+<script>
+(() => {
+  const param = new URLSearchParams(window.location.search).get("clawpilotTheme");
+  const theme = param || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  document.documentElement.setAttribute("data-theme", theme);
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  color-scheme: light;
+  --cp-bg: #f7f4ef;
+  --cp-bg-elevated: #fcfbf8;
+  --cp-surface: #ffffff;
+  --cp-surface-soft: #f5f5f5;
+  --cp-border: #dedede;
+  --cp-border-strong: #919191;
+  --cp-text: #242424;
+  --cp-text-muted: #5c5c5c;
+  --cp-text-soft: #6f6f6f;
+  --cp-accent: #b11f4b;
+  --cp-accent-hover: #9a1a41;
+  --cp-accent-soft: rgba(177, 31, 75, 0.08);
+  --cp-accent-fg: #ffffff;
+  --cp-success: #16a34a;
+  --cp-danger: #dc2626;
+  --cp-warning: #f59e0b;
+  --cp-link: #0078d4;
+  --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.12);
+  --cp-overlay: rgba(255, 255, 255, 0.8);
+  --cp-panel: rgba(255, 255, 255, 0.86);
+  --cp-panel-strong: rgba(255, 255, 255, 0.96);
+  --cp-sheen: rgba(255, 255, 255, 0.55);
+  --cp-highlight: rgba(177, 31, 75, 0.12);
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --cp-bg: #3d3b3a;
+  --cp-bg-elevated: #343231;
+  --cp-surface: #292929;
+  --cp-surface-soft: #2e2e2e;
+  --cp-border: #474747;
+  --cp-border-strong: #5f5f5f;
+  --cp-text: #dedede;
+  --cp-text-muted: #919191;
+  --cp-text-soft: #b0b0b0;
+  --cp-accent: #fd8ea1;
+  --cp-accent-hover: #fb7b91;
+  --cp-accent-soft: rgba(253, 142, 161, 0.14);
+  --cp-accent-fg: #1a1a1a;
+  --cp-success: #4ade80;
+  --cp-danger: #f87171;
+  --cp-warning: #fbbf24;
+  --cp-link: #4da6ff;
+  --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
+  --cp-overlay: rgba(41, 41, 41, 0.88);
+  --cp-panel: rgba(41, 41, 41, 0.72);
+  --cp-panel-strong: rgba(41, 41, 41, 0.96);
+  --cp-sheen: rgba(255, 255, 255, 0.04);
+  --cp-highlight: rgba(253, 142, 161, 0.12);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: "Segoe UI", Aptos, Calibri, -apple-system, BlinkMacSystemFont, sans-serif;
+  background: var(--cp-bg); color: var(--cp-text);
+  padding: 20px; max-width: 1400px; margin: 0 auto;
+}
+h1 { font-size: 1.5rem; margin-bottom: 4px; }
+.subtitle { color: var(--cp-text-muted); font-size: 0.9rem; margin-bottom: 20px; }
+.tabs { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid var(--cp-border); }
+.tab { padding: 8px 16px; cursor: pointer; border: none; background: none; color: var(--cp-text-muted); font-size: 0.875rem; font-family: inherit; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: all 0.15s; }
+.tab:hover { color: var(--cp-text); }
+.tab.active { color: var(--cp-accent); border-bottom-color: var(--cp-accent); font-weight: 600; }
+.card { background: var(--cp-surface); border: 1px solid var(--cp-border); border-radius: 16px; padding: 20px; margin-bottom: 20px; box-shadow: 0 0 2px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.14); }
+.card h2 { font-size: 1.1rem; margin-bottom: 12px; }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.stat-card { background: var(--cp-surface-soft); border: 1px solid var(--cp-border); border-radius: 0.625rem; padding: 12px 16px; }
+.stat-label { font-size: 0.75rem; color: var(--cp-text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+.stat-value { font-size: 1.5rem; font-weight: 700; margin-top: 2px; }
+.stat-sub { font-size: 0.75rem; color: var(--cp-text-soft); margin-top: 2px; }
+table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+th, td { padding: 6px 10px; text-align: right; border-bottom: 1px solid var(--cp-border); }
+th { font-weight: 600; color: var(--cp-text-muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.3px; position: sticky; top: 0; background: var(--cp-surface); }
+td:first-child, th:first-child { text-align: left; }
+tr:hover td { background: var(--cp-accent-soft); }
+.best { font-weight: 700; color: var(--cp-success); }
+.worst { color: var(--cp-text-muted); }
+.na { color: var(--cp-text-muted); font-style: italic; }
+.panel { display: none; }
+.panel.active { display: block; }
+.row { display: flex; gap: 20px; flex-wrap: wrap; }
+.row > .card { flex: 1; min-width: 400px; }
+.filter-row { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+.filter-row label { font-size: 0.8rem; color: var(--cp-text-muted); }
+.filter-row select { padding: 4px 8px; border: 1px solid var(--cp-border); border-radius: 0.625rem; background: var(--cp-surface); color: var(--cp-text); font-size: 0.82rem; font-family: inherit; }
+.table-scroll { max-height: 600px; overflow-y: auto; }
+</style>
+</head>
+<body>
+<h1>AF3 MSA Injection — CDR RMSD Analysis</h1>
+<p class="subtitle">36 nanobody targets • Baseline vs Nanodb MSA vs 1984csv MSA</p>
+<div class="tabs" id="tab-bar"></div>
+<div id="overview" class="panel active"></div>
+<div id="comparison" class="panel"></div>
+<div id="msa_depth" class="panel"></div>
+<div id="table_panel" class="panel"></div>
+
+<script>
+const DATA = [{"pdb_id": "7nxx_0", "baseline": {"ptm": 0.87, "ranking_score": 0.87, "fit_rmsd": 0.5922329624997142, "cdr1": 0.8000917396992466, "cdr2": 0.46587489865923476, "cdr3": 1.1379481218912595, "cdr1_aa": 1.5426531891515707, "cdr2_aa": 0.4866745722087223, "cdr3_aa": 1.5261982478335059}, "nanodb": {"ptm": 0.86, "ranking_score": 0.86, "fit_rmsd": 1.022760866483612, "cdr1": 0.8274887807955642, "cdr2": 0.7262708837556319, "cdr3": 2.3812162461979858, "cdr1_aa": 0.8720944391653115, "cdr2_aa": 0.9632893756112263, "cdr3_aa": 3.63835328571221}, "db1984": {"ptm": 0.85, "ranking_score": 0.85, "fit_rmsd": 0.7269883925577331, "cdr1": 1.0842451452067838, "cdr2": 0.3780687258752158, "cdr3": 1.458534263210998, "cdr1_aa": 1.8379850616678206, "cdr2_aa": 0.3963541465321493, "cdr3_aa": 1.8554003251158009}, "nanodb_depth": 13, "db1984_depth": 1699}, {"pdb_id": "7q6c_0", "baseline": {"ptm": 0.89, "ranking_score": 0.89, "fit_rmsd": 3.29021816891029, "cdr1": 1.8557733867928654, "cdr2": 2.977090783684931, "cdr3": 5.71397258718055, "cdr1_aa": 2.1867012745553165, "cdr2_aa": 3.20627628784111, "cdr3_aa": 5.640677412217541}, "db1984": {"ptm": 0.88, "ranking_score": 0.88, "fit_rmsd": 3.3261059242042967, "cdr1": 1.906885572696109, "cdr2": 3.0463411303614274, "cdr3": 5.861248398428951, "cdr1_aa": 2.1436518966426177, "cdr2_aa": 3.270295959518312, "cdr3_aa": 5.777300170981684}, "nanodb_depth": 109, "db1984_depth": 20313}, {"pdb_id": "7r20_0", "baseline": {"ptm": 0.89, "ranking_score": 0.89, "fit_rmsd": 3.109467131484942, "cdr1": 2.0804469395008884, "cdr2": 1.8255496673556098, "cdr3": 8.203926207152422, "cdr1_aa": 2.020215388985914, "cdr2_aa": 1.822423733867162, "cdr3_aa": 8.820305147666334}, "db1984": {"ptm": 0.87, "ranking_score": 0.87, "fit_rmsd": 3.1484516758073555, "cdr1": 2.964089359208004, "cdr2": 1.8657999030192625, "cdr3": 8.25574455244555, "cdr1_aa": 3.4474887332635338, "cdr2_aa": 1.8337875439337625, "cdr3_aa": 8.914122411608483}, "nanodb_depth": 0, "db1984_depth": 2989}, {"pdb_id": "7sp8_0", "baseline": {"ptm": 0.89, "ranking_score": 0.89, "fit_rmsd": 0.9969905934304357, "cdr1": 1.021432091157167, "cdr2": 0.5269769028374156, "cdr3": 1.6081579106117834, "cdr1_aa": 2.0120759221004527, "cdr2_aa": 0.7970574861899886, "cdr3_aa": 1.9962324777310672}, "nanodb": {"ptm": 0.88, "ranking_score": 0.88, "fit_rmsd": 0.9526211870728795, "cdr1": 1.104261298293043, "cdr2": 0.4838242476061717, "cdr3": 1.3923619170700536, "cdr1_aa": 2.0313373253464584, "cdr2_aa": 0.7735706946771177, "cdr3_aa": 2.1763866958764}, "db1984": {"ptm": 0.88, "ranking_score": 0.88, "fit_rmsd": 0.9711624677487175, "cdr1": 1.4817591053834354, "cdr2": 0.5102446778845511, "cdr3": 1.308177824963206, "cdr1_aa": 3.1209091876750987, "cdr2_aa": 0.7905575026095515, "cdr3_aa": 1.9858661965956443}, "nanodb_depth": 445, "db1984_depth": 12747}, {"pdb_id": "7sqp_0", "baseline": {"ptm": 0.9, "ranking_score": 0.9, "fit_rmsd": 1.148324988294777, "cdr1": 2.365475076134904, "cdr2": 0.6860572458423788, "cdr3": 0.8176111337675377, "cdr1_aa": 3.1586605724481505, "cdr2_aa": 0.7209018340298187, "cdr3_aa": 1.5663548030633385}, "nanodb_depth": 0, "db1984_depth": 0}, {"pdb_id": "7t83_1", "baseline": {"ptm": 0.89, "ranking_score": 0.89, "fit_rmsd": 1.2243071489696045, "cdr1": 1.8661313441703584, "cdr2": 3.4333579337217093, "cdr3": 1.0673423263815063, "cdr1_aa": 3.1435938225662765, "cdr2_aa": 3.735157393850484, "cdr3_aa": 1.5362685350335106}, "db1984": {"ptm": 0.87, "ranking_score": 0.87, "fit_rmsd": 1.4321237720738695, "cdr1": 2.7901154568754523, "cdr2": 3.2444845496127397, "cdr3": 1.970845696516018, "cdr1_aa": 3.963765054924993, "cdr2_aa": 3.5896879376125326, "cdr3_aa": 2.532836793457099}, "nanodb_depth": 0, "db1984_depth": 313}, {"pdb_id": "7unz_0", "baseline": {"ptm": 0.87, "ranking_score": 0.87, "fit_rmsd": 2.5174002614146747, "cdr1": 2.3804243283310136, "cdr2": 1.233443572727947, "cdr3": 6.809027950691698, "cdr1_aa": 3.122153549826832, "cdr2_aa": 1.2365860270782265, "cdr3_aa": 7.7044005662957}, "db1984": {"ptm": 0.85, "ranking_score": 0.85, "fit_rmsd": 2.62878965887723, "cdr1": 2.3768485053303796, "cdr2": 1.2724953190805495, "cdr3": 7.012045441988919, "cdr1_aa": 2.6493238918147086, "cdr2_aa": 1.2583315708240688, "cdr3_aa": 7.352145975533718}, "nanodb_depth": 0, "db1984_depth": 377}, {"pdb_id": "7vke_0", "baseline": {"ptm": 0.9, "ranking_score": 0.9, "fit_rmsd": 1.4657965311284056, "cdr1": 0.5004824456595767, "cdr2": 1.0883804944224897, "cdr3": 3.6474308691866395, "cdr1_aa": 0.7906496307999403, "cdr2_aa": 1.2372527559457434, "cdr3_aa": 4.911054457735204}, "nanodb": {"ptm": 0.89, "ranking_score": 0.89, "fit_rmsd": 1.2274118254924307, "cdr1": 0.32331755067872364, "cdr2": 0.7109285291168642, "cdr3": 3.1359582646570567, "cdr1_aa": 0.6897951309852934, "cdr2_aa": 0.9483333901291905, "cdr3_aa": 4.760037507943227}, "db1984": {"ptm": 0.87, "ranking_score": 0.87, "fit_rmsd": 1.5617104468557206, "cdr1": 0.6100247416012541, "cdr2": 1.3289032395029925, "cdr3": 3.854376146277079, "cdr1_aa": 0.8615979660753986, "cdr2_aa": 1.46391222008473, "cdr3_aa": 4.867472975488848}, "nanodb_depth": 23, "db1984_depth": 20365}, {"pdb_id": "7wn0_0", "baseline": {"ptm": 0.89, "ranking_score": 0.89, "fit_rmsd": 0.8590517655250417, "cdr1": 1.0750537747972189, "cdr2": 0.29029271244165317, "cdr3": 1.2829255104235047, "cdr1_aa": 1.7117639923036383, "cdr2_aa": 1.1676215226603819, "cdr3_aa": 2.166544238324016}, "nanodb": {"ptm": 0.88, "ranking_score": 0.88, "fit_rmsd": 1.1486136691537983, "cdr1": 1.3796626277768307, "cdr2": 0.6475092897153797, "cdr3": 1.9376787903031991, "cdr1_aa": 1.8052396383797744, "cdr2_aa": 1.3179842945170352, "cdr3_aa": 2.7103749331858835}, "db1984": {"ptm": 0.88, "ranking_score": 0.88, "fit_rmsd": 0.8600830065293001, "cdr1": 1.0827400282350195, "cdr2": 0.2680081580409603, "cdr3": 1.2401050410080026, "cdr1_aa": 1.5909723498413146, "cdr2_aa": 1.172068363767179, "cdr3_aa": 2.339921800333773}, "nanodb_depth": 7, "db1984_depth": 10427}, {"pdb_id": "7x2j_0", "baseline": {"ptm": 0.88, "ranking_score": 0.88, "fit_rmsd": 0.8852890326914379, "cdr1": 1.6634056693397512, "cdr2": 0.5108163462496034, "cdr3": 1.7204074843791337, "cdr1_aa": 2.971827788835373, "cdr2_aa": 0.8013850471129762, "cdr3_aa": 3.2364477620086713}, "nanodb": {"ptm": 0.86, "ranking_score": 0.86, "fit_rmsd": 0.8617085897735094, "cdr1": 1.4808893336045705, "cdr2": 0.5909466064655209, "cdr3": 1.7142410783406195, "cdr1_aa": 2.8141637331700946, "cdr2_aa": 0.8584821050530699, "cdr3_aa": 2.845748534458818}, "db1984": {"ptm": 0.85, "ranking_score": 0.85, "fit_rmsd": 1.3700720337690881, "cdr1": 1.773648556153284, "cdr2": 0.5294044075716471, "cdr3": 3.1097525362626515, "cdr1_aa": 4.393584967562082, "cdr2_aa": 0.8032840971941706, "cdr3_aa": 5.401115846139837}, "nanodb_depth": 257, "db1984_depth": 19521}, {"pdb_id": "7x2l_0", "baseline": {"ptm": 0.89, "ranking_score": 0.89, "fit_rmsd": 0.8525923087243019, "cdr1": 2.1309258357102348, "cdr2": 1.492147475100273, "cdr3": 1.2183931757576152, "cdr1_aa": 3.7492967581974987, "cdr2_aa": 1.9523528747223242, "cdr3_aa": 1.8857272052219107}, "nanodb_depth": 0, "db1984_depth": 0}, {"pdb_id": "7x2m_0", "baseline": {"ptm": 0.89, "ranking_score": 0.89, "fit_rmsd": 1.2803154998861854, "cdr1": 0.6474048941221906, "cdr2": 1.0747437460008182, "cdr3": 3.002717218093222, "cdr1_aa": 1.1567458558710155, "cdr2_aa": 1.5217092247506296, "cdr3_aa": 3.944846550648897}, "nanodb": {"ptm": 0.89, "ranking_score": 0.89, "fit_rmsd": 1.0240099104518017, "cdr1": 0.9222789461304008, "cdr2": 0.6542766966483906, "cdr3": 2.3209661211781483, "cdr1_aa": 1.3947396429880425, "cdr2_aa": 1.1549406112330902, "cdr3_aa": 3.096895564652883}, "db1984": {"ptm": 0.88, "ranking_score": 0.88, "fit_rmsd": 0.6573613343523639, "cdr1": 0.807556777410674, "cdr2": 0.6456809915301905, "cdr3": 1.2422638875638359, "cdr1_aa": 1.1754447480833856, "cdr2_aa": 1.1443502133246115, "cdr3_aa": 1.5604938598336007}, "nanodb_depth": 189, "db1984_depth": 5767}, {"pdb_id": "7x7e_0", "baseline": {"ptm": 0.9, "ranking_score": 0.9, "fit_rmsd": 1.495954882334765, "cdr1": 0.9059902345034211, "cdr2": 0.9594235783806262, "cdr3": 3.298681550640222, "cdr1_aa": 1.3086337410808604, "cdr2_aa": 1.6493414980892636, "cdr3_aa": 4.531043528094958}, "nanodb": {"ptm": 0.88, "ranking_score": 0.88, "fit_rmsd": 1.560913046057238, "cdr1": 0.8891598545934929, "cdr2": 1.1230167285355996, "cdr3": 3.386344915434856, "cdr1_aa": 1.3056007432670207, "cdr2_aa": 1.7658510316637221, "cdr3_aa": 4.497456149470081}, "db1984": {"ptm": 0.88, "ranking_score": 0.88, "fit_rmsd": 1.4526293185699146, "cdr1": 0.8160051519544499, "cdr2": 0.8567732527832994, "cdr3": 3.2134342185944753, "cdr1_aa": 1.2559503074461864, "cdr2_aa": 1.4854309341722767, "cdr3_aa": 4.434038343278403}, "nanodb_depth": 357, "db1984_depth": 5757}, {"pdb_id": "7xl0_0", "baseline": {"ptm": 0.88, "ranking_score": 0.88, "fit_rmsd": 0.9443107685513227, "cdr1": 0.7434491326350828, "cdr2": 0.9511441455848789, "cdr3": 1.630136222178839, "cdr1_aa": 2.0324163756111933, "cdr2_aa": 1.4222176107606699, "cdr3_aa": 2.171806389253223}, "nanodb": {"ptm": 0.84, "ranking_score": 0.84, "fit_rmsd": 2.444824604550825, "cdr1": 2.2867442816119303, "cdr2": 1.933138460444822, "cdr3": 5.640513411075923, "cdr1_aa": 4.671676784635527, "cdr2_aa": 2.272647051695892, "cdr3_aa": 6.5886963194135095}, "db1984": {"ptm": 0.87, "ranking_score": 0.87, "fit_rmsd": 0.802931210546801, "cdr1": 0.5805229254145914, "cdr2": 0.7481957031085827, "cdr3": 1.1768634669568887, "cdr1_aa": 0.9730268025328314, "cdr2_aa": 1.2711730669686656, "cdr3_aa": 1.6827294771050652}, "nanodb_depth": 5, "db1984_depth": 4297}, {"pdb_id": "7z1x_1", "baseline": {"ptm": 0.91, "ranking_score": 0.91, "fit_rmsd": 1.0645369248533758, "cdr1": 0.5356527100097732, "cdr2": 0.7726748395791456, "cdr3": 2.60963210249801, "cdr1_aa": 1.3386205311065749, "cdr2_aa": 1.9668122701032902, "cdr3_aa": 3.178944643866434}, "nanodb": {"ptm": 0.89, "ranking_score": 0.89, "fit_rmsd": 0.9134582214715535, "cdr1": 0.5007671788659395, "cdr2": 0.7981872599431649, "cdr3": 2.0972086110911947, "cdr1_aa": 0.7153564865566916, "cdr2_aa": 1.1006656540007835, "cdr3_aa": 3.0814663329407583}, "db1984": {"ptm": 0.9, "ranking_score": 0.9, "fit_rmsd": 0.9209912909732603, "cdr1": 0.4447396592669034, "cdr2": 0.685639138819249, "cdr3": 2.210453587067006, "cdr1_aa": 1.1307526375003731, "cdr2_aa": 1.9263405751711984, "cdr3_aa": 3.1416854965765455}, "nanodb_depth": 63, "db1984_depth": 18667}, {"pdb_id": "7zk1_0", "baseline": {"ptm": 0.88, "ranking_score": 0.88, "fit_rmsd": 1.5332127941371696, "cdr1": 4.328572935205726, "cdr2": 0.8103459120576645, "cdr3": 1.3903999575139732, "cdr1_aa": 5.186872697152384, "cdr2_aa": 1.3811399182948376, "cdr3_aa": 1.7157734846608637}, "nanodb": {"ptm": 0.84, "ranking_score": 0.84, "fit_rmsd": 1.3221008485923686, "cdr1": 3.6604375089957735, "cdr2": 0.8455080155275224, "cdr3": 1.1492739375677097, "cdr1_aa": 4.404326106818181, "cdr2_aa": 1.3038977785560963, "cdr3_aa": 1.6659947312398808}, "db1984": {"ptm": 0.87, "ranking_score": 0.87, "fit_rmsd": 1.563566541370978, "cdr1": 4.4471652656660385, "cdr2": 0.841986048566985, "cdr3": 1.339179182811106, "cdr1_aa": 5.429007376468556, "cdr2_aa": 1.3370336753553063, "cdr3_aa": 1.6998721214891117}, "nanodb_depth": 85, "db1984_depth": 3867}, {"pdb_id": "7zk1_1", "baseline": {"ptm": 0.89, "ranking_score": 0.89, "fit_rmsd": 1.7839361875074378, "cdr1": 1.4255471233284707, "cdr2": 1.7801966313185285, "cdr3": 4.498209067106749, "cdr1_aa": 2.651900916007752, "cdr2_aa": 3.2841451315829957, "cdr3_aa": 5.819967088114699}, "nanodb": {"ptm": 0.87, "ranking_score": 0.87, "fit_rmsd": 1.3630534976359756, "cdr1": 1.218239212592712, "cdr2": 0.9323764350471955, "cdr3": 3.408841748235632, "cdr1_aa": 2.47882669719744, "cdr2_aa": 1.972628270319053, "cdr3_aa": 4.3461518816751985}, "db1984": {"ptm": 0.88, "ranking_score": 0.88, "fit_rmsd": 1.525597143310071, "cdr1": 1.175452759945955, "cdr2": 0.8012690849233217, "cdr3": 3.935162531635844, "cdr1_aa": 2.4340993193813083, "cdr2_aa": 1.895736028109424, "cdr3_aa": 5.154283923226433}, "nanodb_depth": 145, "db1984_depth": 19961}, {"pdb_id": "7zkz_1", "baseline": {"ptm": 0.89, "ranking_score": 0.89, "fit_rmsd": 1.4732954849746571, "cdr1": 1.888588178608594, "cdr2": 1.5827284042145602, "cdr3": 3.386168755351936, "cdr1_aa": 2.3127872185574603, "cdr2_aa": 1.7901583984021159, "cdr3_aa": 3.7966196735701283}, "nanodb": {"ptm": 0.88, "ranking_score": 0.88, "fit_rmsd": 1.6619839731331425, "cdr1": 2.1089760862308755, "cdr2": 1.2321275943103005, "cdr3": 3.9600931505363977, "cdr1_aa": 2.443081163748424, "cdr2_aa": 1.3611394020738845, "cdr3_aa": 4.941165191439837}, "db1984": {"ptm": 0.88, "ranking_score": 0.88, "fit_rmsd": 1.364184160330743, "cdr1": 1.7758052664868471, "cdr2": 1.1279777747798663, "cdr3": 3.140015955841928, "cdr1_aa": 2.165721931875386, "cdr2_aa": 1.2599620104164118, "cdr3_aa": 3.5054275119193097}, "nanodb_depth": 27, "db1984_depth": 17089}, {"pdb_id": "7zw1_0", "baseline": {"ptm": 0.89, "ranking_score": 0.89, "fit_rmsd": 1.1536832956142284, "cdr1": 2.280611967978404, "cdr2": 1.4826187184034054, "cdr3": 1.809983710115588, "cdr1_aa": 3.5802121134739795, "cdr2_aa": 2.68324635129734, "cdr3_aa": 3.9961874196698335}, "nanodb": {"ptm": 0.87, "ranking_score": 0.87, "fit_rmsd": 1.5282136580987193, "cdr1": 2.463595647133117, "cdr2": 2.6123941281417533, "cdr3": 2.528883310331208, "cdr1_aa": 4.311767515918284, "cdr2_aa": 5.621793383970171, "cdr3_aa": 5.308295347515995}, "db1984": {"ptm": 0.87, "ranking_score": 0.87, "fit_rmsd": 1.2069724669658168, "cdr1": 2.356090963242972, "cdr2": 1.5395824502917463, "cdr3": 1.8018828557981474, "cdr1_aa": 3.285627369886171, "cdr2_aa": 2.622734000036742, "cdr3_aa": 3.875375175772111}, "nanodb_depth": 1415, "db1984_depth": 15807}, {"pdb_id": "8b17_0", "baseline": {"ptm": 0.9, "ranking_score": 0.9, "fit_rmsd": 0.5318596356955538, "cdr1": 0.7621202242268191, "cdr2": 0.4474961965015674, "cdr3": 0.5241331061771919, "cdr1_aa": 1.3014381743147543, "cdr2_aa": 1.3208876942580263, "cdr3_aa": 1.1879390105830308}, "nanodb": {"ptm": 0.9, "ranking_score": 0.9, "fit_rmsd": 0.49574960665985307, "cdr1": 0.7393667727840582, "cdr2": 0.4328836176039525, "cdr3": 0.5117520619971883, "cdr1_aa": 1.313242202895405, "cdr2_aa": 1.2468876716141972, "cdr3_aa": 1.1936186213872708}, "db1984": {"ptm": 0.89, "ranking_score": 0.89, "fit_rmsd": 0.5039063328784247, "cdr1": 0.7376893107660194, "cdr2": 0.40928559309760987, "cdr3": 0.535341189095033, "cdr1_aa": 1.2637828088382272, "cdr2_aa": 1.289261866093461, "cdr3_aa": 0.9944655631189049}, "nanodb_depth": 223, "db1984_depth": 3731}, {"pdb_id": "8b8i_0", "baseline": {"ptm": 0.89, "ranking_score": 0.89, "fit_rmsd": 1.0221884102718686, "cdr1": 1.2407781895531433, "cdr2": 0.5728713595653165, "cdr3": 2.5222905153485273, "cdr1_aa": 1.2750494648183104, "cdr2_aa": 0.7026148322794378, "cdr3_aa": 3.3761577739639574}, "db1984": {"ptm": 0.85, "ranking_score": 0.85, "fit_rmsd": 0.9636156536614273, "cdr1": 1.0137472547312865, "cdr2": 0.36022543832171283, "cdr3": 2.561097016873841, "cdr1_aa": 1.1880278167229483, "cdr2_aa": 0.5730425927457878, "cdr3_aa": 4.967084689544799}, "nanodb_depth": 0, "db1984_depth": 201}, {"pdb_id": "8be2_0", "baseline": {"ptm": 0.9, "ranking_score": 0.9, "fit_rmsd": 0.539153810940834, "cdr1": 0.70968954364007, "cdr2": 0.7122720621480689, "cdr3": 0.4461778631595004, "cdr1_aa": 0.9799872199996333, "cdr2_aa": 0.9050022282757383, "cdr3_aa": 1.4670763422546544}, "db1984": {"ptm": 0.88, "ranking_score": 0.88, "fit_rmsd": 0.6956504447366353, "cdr1": 0.7681983984696374, "cdr2": 0.677105240589696, "cdr3": 1.4388404898602314, "cdr1_aa": 1.6887658634188976, "cdr2_aa": 1.1503618168745433, "cdr3_aa": 2.1432017389877798}, "nanodb_depth": 0, "db1984_depth": 79}, {"pdb_id": "8c3l_0", "baseline": {"ptm": 0.89, "ranking_score": 0.89, "fit_rmsd": 1.1035777786395868, "cdr1": 2.269767184312939, "cdr2": 0.6378696547995755, "cdr3": 0.8060041969630203, "cdr1_aa": 2.8363544588451806, "cdr2_aa": 1.1002484864560607, "cdr3_aa": 1.2515381885696177}, "nanodb_depth": 0, "db1984_depth": 0}, {"pdb_id": "8ce4_0", "baseline": {"ptm": 0.88, "ranking_score": 0.88, "fit_rmsd": 0.817299350176016, "cdr1": 0.6139273429231566, "cdr2": 0.44924133907412006, "cdr3": 0.6125316533843007, "cdr1_aa": 1.1120931610115294, "cdr2_aa": 0.8395853399121812, "cdr3_aa": 1.6441125767210258}, "nanodb": {"ptm": 0.86, "ranking_score": 0.86, "fit_rmsd": 1.9324219057007912, "cdr1": 2.094692416679739, "cdr2": 0.8875156804163655, "cdr3": 4.015141439452488, "cdr1_aa": 2.432907571080366, "cdr2_aa": 1.3494967511630165, "cdr3_aa": 5.242600085058507}, "db1984": {"ptm": 0.84, "ranking_score": 0.84, "fit_rmsd": 1.8666204652787843, "cdr1": 0.6471214727873353, "cdr2": 0.7890179687624737, "cdr3": 4.488172670915213, "cdr1_aa": 1.141629651901272, "cdr2_aa": 1.1606058604562965, "cdr3_aa": 5.405761520279612}, "nanodb_depth": 73, "db1984_depth": 5711}, {"pdb_id": "8coh_0", "baseline": {"ptm": 0.89, "ranking_score": 0.89, "fit_rmsd": 1.5369002405486938, "cdr1": 3.890558939300169, "cdr2": 2.328990289041364, "cdr3": 2.3350155647298196, "cdr1_aa": 5.616073986142122, "cdr2_aa": 2.972791470674119, "cdr3_aa": 3.5144876632528175}, "nanodb": {"ptm": 0.87, "ranking_score": 0.87, "fit_rmsd": 1.6171843799404269, "cdr1": 4.30194968446244, "cdr2": 1.973371561116164, "cdr3": 2.5108217622186686, "cdr1_aa": 5.716881618777429, "cdr2_aa": 3.0051095682946496, "cdr3_aa": 3.535818470002047}, "db1984": {"ptm": 0.87, "ranking_score": 0.87, "fit_rmsd": 1.528297345137116, "cdr1": 3.5530712435639145, "cdr2": 1.8476437332342284, "cdr3": 2.6349181858513884, "cdr1_aa": 5.397558380843081, "cdr2_aa": 2.375253262317546, "cdr3_aa": 3.492405144311954}, "nanodb_depth": 723, "db1984_depth": 15075}, {"pdb_id": "8dqu_0", "baseline": {"ptm": 0.91, "ranking_score": 0.91, "fit_rmsd": 0.73247016751519, "cdr1": 0.777753558992822, "cdr2": 0.8960299534857303, "cdr3": 1.4727843049327356, "cdr1_aa": 1.0898202326161668, "cdr2_aa": 1.100796805407912, "cdr3_aa": 2.4090012514040664}, "nanodb": {"ptm": 0.88, "ranking_score": 0.88, "fit_rmsd": 0.7152041339314427, "cdr1": 0.797864860134366, "cdr2": 1.0299764340676938, "cdr3": 1.3856894528097903, "cdr1_aa": 1.1327909796413562, "cdr2_aa": 1.1779314828288787, "cdr3_aa": 2.1116617876020074}, "db1984": {"ptm": 0.89, "ranking_score": 0.89, "fit_rmsd": 0.711761267970336, "cdr1": 0.7377390813429963, "cdr2": 0.9699409916223302, "cdr3": 1.3943838260632908, "cdr1_aa": 1.1121587079772997, "cdr2_aa": 1.1295812364251798, "cdr3_aa": 2.1006516535440505}, "nanodb_depth": 115, "db1984_depth": 20611}, {"pdb_id": "8en3_0", "baseline": {"ptm": 0.89, "ranking_score": 0.89, "fit_rmsd": 1.4773097419295815, "cdr1": 2.4067372410888654, "cdr2": 1.4144198982910416, "cdr3": 2.830069700535253, "cdr1_aa": 4.324168466001675, "cdr2_aa": 1.8304519841415012, "cdr3_aa": 3.486922355039011}, "nanodb": {"ptm": 0.88, "ranking_score": 0.88, "fit_rmsd": 1.368521583879707, "cdr1": 2.509949911157303, "cdr2": 1.2523173785749793, "cdr3": 2.462621978217298, "cdr1_aa": 4.457155565271671, "cdr2_aa": 1.687601722194519, "cdr3_aa": 2.7187086080272245}, "db1984": {"ptm": 0.88, "ranking_score": 0.88, "fit_rmsd": 1.0163860589788323, "cdr1": 2.2624725508737185, "cdr2": 1.2584214720689313, "cdr3": 0.7078272516932317, "cdr1_aa": 4.297831702798639, "cdr2_aa": 1.816953121430846, "cdr3_aa": 1.064886050598073}, "nanodb_depth": 3, "db1984_depth": 15101}, {"pdb_id": "8gni_0", "baseline": {"ptm": 0.9, "ranking_score": 0.9, "fit_rmsd": 0.726962229938526, "cdr1": 0.6217313408852967, "cdr2": 0.516770477658763, "cdr3": 0.711867552024187, "cdr1_aa": 1.325034326432591, "cdr2_aa": 0.9886573407609386, "cdr3_aa": 1.163989173576633}, "nanodb_depth": 0, "db1984_depth": 0}, {"pdb_id": "8gz6_1", "baseline": {"ptm": 0.89, "ranking_score": 0.89, "fit_rmsd": 0.6060853425301136, "cdr1": 1.0248968770325264, "cdr2": 0.41718845081578176, "cdr3": 0.6048047516375663, "cdr1_aa": 2.676500388080035, "cdr2_aa": 0.4519229268871377, "cdr3_aa": 1.091313072383148}, "nanodb": {"ptm": 0.87, "ranking_score": 0.87, "fit_rmsd": 1.2422420164826837, "cdr1": 3.401369009967571, "cdr2": 0.8795495285869976, "cdr3": 1.6924407825788206, "cdr1_aa": 4.1803924821638025, "cdr2_aa": 0.8691633928724343, "cdr3_aa": 3.5711722309215603}, "db1984": {"ptm": 0.88, "ranking_score": 0.88, "fit_rmsd": 1.0854706708664639, "cdr1": 2.8198035459875332, "cdr2": 0.45264750018236993, "cdr3": 1.6101396096159561, "cdr1_aa": 3.3570873899428624, "cdr2_aa": 0.49989852769680276, "cdr3_aa": 3.4071842977100624}, "nanodb_depth": 211, "db1984_depth": 7607}, {"pdb_id": "8h3y_1", "baseline": {"ptm": 0.91, "ranking_score": 0.91, "fit_rmsd": 0.9316073460561447, "cdr1": 1.3382998098321257, "cdr2": 0.6500474178918123, "cdr3": 2.0664286332820097, "cdr1_aa": 2.764614114443863, "cdr2_aa": 1.2025893368914244, "cdr3_aa": 3.3728693135082866}, "nanodb": {"ptm": 0.89, "ranking_score": 0.89, "fit_rmsd": 0.9573830316409444, "cdr1": 1.3677676904392282, "cdr2": 0.6303465562886283, "cdr3": 2.0545248105000944, "cdr1_aa": 2.7268254281748523, "cdr2_aa": 1.2743492840786337, "cdr3_aa": 3.3700020128464843}, "db1984": {"ptm": 0.9, "ranking_score": 0.9, "fit_rmsd": 0.958875291336051, "cdr1": 1.3489365839831138, "cdr2": 0.6663879070015912, "cdr3": 2.1284823214312265, "cdr1_aa": 2.730976805128551, "cdr2_aa": 1.2462281540282663, "cdr3_aa": 3.409827776947807}, "nanodb_depth": 45, "db1984_depth": 10041}, {"pdb_id": "8ont_0", "baseline": {"ptm": 0.9, "ranking_score": 0.9, "fit_rmsd": 1.275760264432906, "cdr1": 2.724558971307974, "cdr2": 1.458255856590341, "cdr3": 0.6367125481613581, "cdr1_aa": 4.548688074808417, "cdr2_aa": 3.097434883818717, "cdr3_aa": 1.9641267897979442}, "nanodb": {"ptm": 0.88, "ranking_score": 0.88, "fit_rmsd": 1.510803855407804, "cdr1": 2.9440638478135015, "cdr2": 2.348834004181483, "cdr3": 0.7139771007664418, "cdr1_aa": 4.285548815484703, "cdr2_aa": 3.4341067125183904, "cdr3_aa": 1.9554037000235829}, "db1984": {"ptm": 0.89, "ranking_score": 0.89, "fit_rmsd": 1.3386281929775299, "cdr1": 3.228314457491741, "cdr2": 1.4944030930109302, "cdr3": 0.45273346263145164, "cdr1_aa": 5.20375180979543, "cdr2_aa": 3.27192802495536, "cdr3_aa": 1.8298433493183053}, "nanodb_depth": 213, "db1984_depth": 947}, {"pdb_id": "8opr_0", "baseline": {"ptm": 0.88, "ranking_score": 0.88, "fit_rmsd": 4.064966046725421, "cdr1": 1.4042165253085601, "cdr2": 2.1615324689414983, "cdr3": 10.537363694509699, "cdr1_aa": 2.0237792915736135, "cdr2_aa": 2.32321919978644, "cdr3_aa": 9.81327826456845}, "db1984": {"ptm": 0.87, "ranking_score": 0.87, "fit_rmsd": 4.156014546880346, "cdr1": 1.407245156709974, "cdr2": 2.2102139101027904, "cdr3": 10.769330055701367, "cdr1_aa": 1.8824715206631382, "cdr2_aa": 2.387243534713365, "cdr3_aa": 9.915379117411103}, "nanodb_depth": 0, "db1984_depth": 4023}, {"pdb_id": "8opr_1", "baseline": {"ptm": 0.9, "ranking_score": 0.9, "fit_rmsd": 0.7877971895815709, "cdr1": 0.9883811206640173, "cdr2": 0.9931856976368453, "cdr3": 1.2706884655955586, "cdr1_aa": 1.3145768672745803, "cdr2_aa": 1.6066170922356835, "cdr3_aa": 2.4351207173716474}, "nanodb": {"ptm": 0.87, "ranking_score": 0.87, "fit_rmsd": 0.7733087353601126, "cdr1": 1.2760283904131047, "cdr2": 0.9416583977957947, "cdr3": 1.1562350504140715, "cdr1_aa": 1.2414806442103863, "cdr2_aa": 1.5538569393168598, "cdr3_aa": 2.4544362250983323}, "db1984": {"ptm": 0.9, "ranking_score": 0.9, "fit_rmsd": 0.7881427321219271, "cdr1": 1.0496279829481923, "cdr2": 0.9303364772609108, "cdr3": 1.2548048180711084, "cdr1_aa": 1.345847112429601, "cdr2_aa": 1.5294316452878933, "cdr3_aa": 2.446986201501127}, "nanodb_depth": 613, "db1984_depth": 18929}, {"pdb_id": "8oud_0", "baseline": {"ptm": 0.9, "ranking_score": 0.9, "fit_rmsd": 0.9851601981408806, "cdr1": 1.4795395645260883, "cdr2": 0.4797882284962476, "cdr3": 2.314919314533509, "cdr1_aa": 2.298970726082336, "cdr2_aa": 0.8937809558655989, "cdr3_aa": 4.059473641763049}, "nanodb_depth": 0, "db1984_depth": 0}, {"pdb_id": "8pyr_0", "baseline": {"ptm": 0.92, "ranking_score": 0.92, "fit_rmsd": 0.5304879509398778, "cdr1": 0.42331573171267667, "cdr2": 0.3895656717686306, "cdr3": 1.5598706820269483, "cdr1_aa": 0.9477193473320705, "cdr2_aa": 0.8352286640172162, "cdr3_aa": 2.0450566492418734}, "nanodb_depth": 0, "db1984_depth": 0}, {"pdb_id": "8qf5_0", "baseline": {"ptm": 0.89, "ranking_score": 0.89, "fit_rmsd": 3.240566447252058, "cdr1": 2.108403413032573, "cdr2": 1.6596671786507018, "cdr3": 8.540110475777029, "cdr1_aa": 2.2242415260512822, "cdr2_aa": 1.7937890131625502, "cdr3_aa": 8.455674328208636}, "db1984": {"ptm": 0.87, "ranking_score": 0.87, "fit_rmsd": 3.2924825235710924, "cdr1": 2.8308198850542667, "cdr2": 1.6857996250515583, "cdr3": 8.622900223483985, "cdr1_aa": 3.5166774954485986, "cdr2_aa": 1.7329697285653611, "cdr3_aa": 8.571970804411299}, "nanodb_depth": 0, "db1984_depth": 2989}];
+
+const COLORS = {baseline:'#6366f1', nanodb:'#f59e0b', db1984:'#10b981'};
+const LABELS = {baseline:'Baseline', nanodb:'Nanodb MSA', db1984:'1984csv MSA'};
+let charts = {};
+
+function v(entry, cond, metric) { return entry[cond] ? entry[cond][metric] : null; }
+function fmt(x, d=2) { return x==null ? '—' : x.toFixed(d); }
+function median(a) { const s=a.filter(x=>x!=null).sort((a,b)=>a-b); if(!s.length) return null; const m=Math.floor(s.length/2); return s.length%2?s[m]:(s[m-1]+s[m])/2; }
+function cs() { return getComputedStyle(document.body); }
+function tc() { return cs().getPropertyValue('--cp-text').trim(); }
+function tmc() { return cs().getPropertyValue('--cp-text-muted').trim(); }
+function gc() { return cs().getPropertyValue('--cp-border').trim(); }
+
+// Tabs
+const tabs = [{id:'overview',label:'Overview'},{id:'comparison',label:'3-Way Comparison'},{id:'msa_depth',label:'MSA Depth Impact'},{id:'table_panel',label:'Data Table'}];
+document.getElementById('tab-bar').innerHTML = tabs.map((t,i) => `<button class="tab${i===0?' active':''}" data-panel="${t.id}">${t.label}</button>`).join('');
+document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', function() {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(this.dataset.panel).classList.add('active');
+  this.classList.add('active');
+}));
+
+// ── OVERVIEW ──
+function renderOverview() {
+  const shared = DATA.filter(d => d.baseline && d.nanodb && d.db1984);
+  const withMSA = DATA.filter(d => d.baseline && d.db1984);
+  const bC=shared.map(d=>v(d,'baseline','cdr3')), nC=shared.map(d=>v(d,'nanodb','cdr3')), dC=shared.map(d=>v(d,'db1984','cdr3'));
+  let bW=0,nW=0,dW=0;
+  shared.forEach(d => { const b=v(d,'baseline','cdr3'),n=v(d,'nanodb','cdr3'),db=v(d,'db1984','cdr3'), m=Math.min(b,n,db); if(m===b)bW++;else if(m===n)nW++;else dW++; });
+  let imp=0,deg=0;
+  withMSA.forEach(d => { if(v(d,'db1984','cdr3')<v(d,'baseline','cdr3'))imp++;else deg++; });
+  const medDelta = median(withMSA.map(d => v(d,'baseline','cdr3')-v(d,'db1984','cdr3')));
+
+  document.getElementById('overview').innerHTML = `
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-label">Shared Targets (3-way)</div><div class="stat-value">${shared.length}</div><div class="stat-sub">of 36 total</div></div>
+      <div class="stat-card"><div class="stat-label">Median CDR3 (Baseline)</div><div class="stat-value">${fmt(median(bC))}Å</div><div class="stat-sub">${shared.length} shared targets</div></div>
+      <div class="stat-card"><div class="stat-label">Median CDR3 (1984csv)</div><div class="stat-value">${fmt(median(dC))}Å</div><div class="stat-sub">${shared.length} shared targets</div></div>
+      <div class="stat-card"><div class="stat-label">3-Way Best Wins</div><div class="stat-value" style="font-size:1.1rem">B:${bW} N:${nW} D:${dW}</div><div class="stat-sub">Baseline / Nanodb / 1984csv</div></div>
+      <div class="stat-card"><div class="stat-label">1984csv vs Baseline (${withMSA.length})</div><div class="stat-value" style="color:var(--cp-success)">${imp} improved</div><div class="stat-sub">${deg} degraded</div></div>
+      <div class="stat-card"><div class="stat-label">Median Δ CDR3 (1984csv)</div><div class="stat-value">${fmt(medDelta)}Å</div><div class="stat-sub">Positive = improvement</div></div>
+    </div>
+    <div class="row">
+      <div class="card"><h2>CDR3 Cα RMSD Distribution (22 shared)</h2><canvas id="hist-chart"></canvas></div>
+      <div class="card"><h2>Win/Loss — Best CDR3 RMSD (22 shared)</h2><canvas id="winloss-chart"></canvas></div>
+    </div>`;
+
+  // Histogram
+  const bins=[0,1,2,3,4,5,6,8,12]; const binL=bins.slice(0,-1).map((b,i)=>`${b}–${bins[i+1]}`);
+  const histD=['baseline','nanodb','db1984'].map(c => { const vals=shared.map(d=>v(d,c,'cdr3')).filter(x=>x!=null); return binL.map((_,i)=>vals.filter(x=>x>=bins[i]&&x<bins[i+1]).length); });
+  new Chart(document.getElementById('hist-chart'), { type:'bar', data:{ labels:binL.map(l=>l+'Å'), datasets:['baseline','nanodb','db1984'].map((c,i)=>({label:LABELS[c],data:histD[i],backgroundColor:COLORS[c]+'99',borderColor:COLORS[c],borderWidth:1}))}, options:{responsive:true, plugins:{legend:{labels:{color:tc()}}}, scales:{x:{ticks:{color:tmc()},grid:{color:gc()}},y:{ticks:{color:tmc(),stepSize:1},grid:{color:gc()},title:{display:true,text:'Count',color:tmc()}}}}});
+
+  // Donut
+  new Chart(document.getElementById('winloss-chart'), { type:'doughnut', data:{ labels:['Baseline','Nanodb','1984csv'], datasets:[{data:[bW,nW,dW], backgroundColor:[COLORS.baseline+'cc',COLORS.nanodb+'cc',COLORS.db1984+'cc'], borderColor:[COLORS.baseline,COLORS.nanodb,COLORS.db1984], borderWidth:2}]}, options:{responsive:true, plugins:{legend:{position:'bottom',labels:{color:tc(),padding:16}},title:{display:true,text:`${shared.length} shared targets — lowest CDR3 RMSD wins`,color:tmc(),font:{size:12}}}}});
+}
+
+// ── COMPARISON ──
+function renderComparison() {
+  document.getElementById('comparison').innerHTML = `
+    <div class="card"><h2>CDR3 Cα RMSD per Target</h2>
+      <div class="filter-row">
+        <label>Sort:</label><select id="sort-sel"><option value="baseline">Baseline RMSD</option><option value="delta">Δ 1984csv improvement</option><option value="pdb">PDB ID</option></select>
+        <label>Show:</label><select id="sub-sel"><option value="all">All 36</option><option value="shared">22 shared</option><option value="msa30">30 with 1984csv</option></select>
+      </div>
+      <canvas id="bar-chart" height="600"></canvas>
+    </div>
+    <div class="card"><h2>Baseline vs 1984csv MSA — Scatter</h2>
+      <p style="font-size:0.8rem;color:var(--cp-text-muted);margin-bottom:12px">Below diagonal = 1984csv improved</p>
+      <canvas id="scatter-chart"></canvas>
+    </div>`;
+  const renderBar = () => {
+    const sort=document.getElementById('sort-sel').value, sub=document.getElementById('sub-sel').value;
+    let f=[...DATA];
+    if(sub==='shared') f=f.filter(d=>d.baseline&&d.nanodb&&d.db1984);
+    else if(sub==='msa30') f=f.filter(d=>d.baseline&&d.db1984);
+    if(sort==='baseline') f.sort((a,b)=>(v(a,'baseline','cdr3')||99)-(v(b,'baseline','cdr3')||99));
+    else if(sort==='delta') f.sort((a,b)=>((v(b,'baseline','cdr3')||0)-(v(b,'db1984','cdr3')||0))-((v(a,'baseline','cdr3')||0)-(v(a,'db1984','cdr3')||0)));
+    else f.sort((a,b)=>a.pdb_id.localeCompare(b.pdb_id));
+    if(charts.bar) charts.bar.destroy();
+    charts.bar = new Chart(document.getElementById('bar-chart'), { type:'bar', data:{ labels:f.map(d=>d.pdb_id), datasets:[
+      {label:'Baseline',data:f.map(d=>v(d,'baseline','cdr3')),backgroundColor:COLORS.baseline+'99',borderColor:COLORS.baseline,borderWidth:1},
+      {label:'Nanodb',data:f.map(d=>v(d,'nanodb','cdr3')),backgroundColor:COLORS.nanodb+'99',borderColor:COLORS.nanodb,borderWidth:1},
+      {label:'1984csv',data:f.map(d=>v(d,'db1984','cdr3')),backgroundColor:COLORS.db1984+'99',borderColor:COLORS.db1984,borderWidth:1}
+    ]}, options:{responsive:true,indexAxis:'y',plugins:{legend:{labels:{color:tc()}}},scales:{x:{title:{display:true,text:'CDR3 Cα RMSD (Å)',color:tmc()},ticks:{color:tmc()},grid:{color:gc()},max:12},y:{ticks:{color:tmc(),font:{size:11}},grid:{display:false}}}}});
+  };
+  document.getElementById('sort-sel').onchange = renderBar;
+  document.getElementById('sub-sel').onchange = renderBar;
+  renderBar();
+
+  // Scatter
+  const wb = DATA.filter(d=>d.baseline&&d.db1984);
+  const pts = wb.map(d=>({x:v(d,'baseline','cdr3'),y:v(d,'db1984','cdr3'),label:d.pdb_id}));
+  const mx = Math.max(...pts.map(p=>Math.max(p.x,p.y)))+0.5;
+  new Chart(document.getElementById('scatter-chart'), { type:'scatter', data:{ datasets:[
+    {label:'Targets',data:pts,backgroundColor:COLORS.db1984+'99',borderColor:COLORS.db1984,pointRadius:6,pointHoverRadius:9},
+    {label:'y=x',data:[{x:0,y:0},{x:mx,y:mx}],type:'line',borderColor:gc(),borderDash:[5,5],borderWidth:1,pointRadius:0,fill:false}
+  ]}, options:{responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>{const p=ctx.raw;return `${p.label}: base=${fmt(p.x)}, 1984=${fmt(p.y)}`;}}}},scales:{x:{title:{display:true,text:'Baseline CDR3 RMSD (Å)',color:tmc()},ticks:{color:tmc()},grid:{color:gc()},min:0},y:{title:{display:true,text:'1984csv CDR3 RMSD (Å)',color:tmc()},ticks:{color:tmc()},grid:{color:gc()},min:0}}}});
+}
+
+// ── MSA DEPTH ──
+function renderDepth() {
+  document.getElementById('msa_depth').innerHTML = `
+    <div class="row">
+      <div class="card"><h2>MSA Depth: Nanodb vs 1984csv</h2><p style="font-size:0.8rem;color:var(--cp-text-muted);margin-bottom:12px">Log scale. Only targets with ≥1 hit shown.</p><canvas id="depth-chart"></canvas></div>
+      <div class="card"><h2>Does More Depth Improve CDR3?</h2><p style="font-size:0.8rem;color:var(--cp-text-muted);margin-bottom:12px">ΔRMSD = baseline − MSA. Positive = MSA helped.</p><canvas id="delta-chart"></canvas></div>
+    </div>
+    <div class="card"><h2>Per-Target Detail</h2><div class="table-scroll"><table id="depth-tbl"></table></div></div>`;
+
+  const hasMSA = [...DATA].filter(d=>d.nanodb_depth>0||d.db1984_depth>0).sort((a,b)=>b.db1984_depth-a.db1984_depth);
+  new Chart(document.getElementById('depth-chart'), { type:'bar', data:{ labels:hasMSA.map(d=>d.pdb_id), datasets:[
+    {label:'Nanodb',data:hasMSA.map(d=>d.nanodb_depth||0.5),backgroundColor:COLORS.nanodb+'99',borderColor:COLORS.nanodb,borderWidth:1},
+    {label:'1984csv',data:hasMSA.map(d=>d.db1984_depth||0.5),backgroundColor:COLORS.db1984+'99',borderColor:COLORS.db1984,borderWidth:1}
+  ]}, options:{responsive:true,indexAxis:'y',plugins:{legend:{labels:{color:tc()}}},scales:{x:{type:'logarithmic',title:{display:true,text:'MSA Depth (# sequences)',color:tmc()},ticks:{color:tmc()},grid:{color:gc()},min:1},y:{ticks:{color:tmc(),font:{size:10}},grid:{display:false}}}}});
+
+  // Delta vs depth scatter
+  const d19 = DATA.filter(d=>d.baseline&&d.db1984&&d.db1984_depth>0).map(d=>({x:d.db1984_depth,y:v(d,'baseline','cdr3')-v(d,'db1984','cdr3'),label:d.pdb_id}));
+  const dNa = DATA.filter(d=>d.baseline&&d.nanodb&&d.nanodb_depth>0).map(d=>({x:d.nanodb_depth,y:v(d,'baseline','cdr3')-v(d,'nanodb','cdr3'),label:d.pdb_id}));
+  new Chart(document.getElementById('delta-chart'), { type:'scatter', data:{ datasets:[
+    {label:'1984csv',data:d19,backgroundColor:COLORS.db1984+'99',borderColor:COLORS.db1984,pointRadius:6,pointHoverRadius:9},
+    {label:'Nanodb',data:dNa,backgroundColor:COLORS.nanodb+'99',borderColor:COLORS.nanodb,pointRadius:6,pointHoverRadius:9},
+    {label:'no change',data:[{x:1,y:0},{x:25000,y:0}],type:'line',borderColor:gc(),borderDash:[5,5],borderWidth:1,pointRadius:0,fill:false}
+  ]}, options:{responsive:true,plugins:{legend:{labels:{color:tc()}},tooltip:{callbacks:{label:ctx=>{const p=ctx.raw;return `${p.label}: depth=${p.x}, Δ=${fmt(p.y)}Å`;}}}},scales:{x:{type:'logarithmic',title:{display:true,text:'MSA Depth (log)',color:tmc()},ticks:{color:tmc()},grid:{color:gc()},min:1},y:{title:{display:true,text:'ΔCDR3 RMSD (Å) — positive=improved',color:tmc()},ticks:{color:tmc()},grid:{color:gc()}}}}});
+
+  // Detail table
+  const sorted=[...DATA].sort((a,b)=>b.db1984_depth-a.db1984_depth);
+  let h='<thead><tr><th>PDB</th><th>Nano Depth</th><th>1984 Depth</th><th>Ratio</th><th>Base CDR3</th><th>Nano CDR3</th><th>1984 CDR3</th><th>Δ Nano</th><th>Δ 1984</th><th>More Depth Helped?</th></tr></thead><tbody>';
+  sorted.forEach(d=>{
+    const b=v(d,'baseline','cdr3'),n=v(d,'nanodb','cdr3'),db=v(d,'db1984','cdr3');
+    const dN=(b!=null&&n!=null)?b-n:null, d1=(b!=null&&db!=null)?b-db:null;
+    const ratio=(d.nanodb_depth>0&&d.db1984_depth>0)?(d.db1984_depth/d.nanodb_depth).toFixed(0)+'×':'—';
+    let verdict='—';
+    if(d.nanodb_depth===0&&d.db1984_depth===0) verdict='<span class="na">No MSA</span>';
+    else if(d.nanodb_depth===0&&d.db1984_depth>0) verdict=d1>0?'<span class="best">✓ Yes (1984 only)</span>':'<span class="worst">✗ No (1984 only, worse)</span>';
+    else if(n!=null&&db!=null) verdict=db<n?'<span class="best">✓ Yes</span>':'<span class="worst">✗ No</span>';
+    else if(n!=null&&db==null) verdict='<span class="na">Only nanodb</span>';
+    h+=`<tr><td><strong>${d.pdb_id}</strong></td><td>${d.nanodb_depth||'<span class="na">0</span>'}</td><td>${d.db1984_depth||'<span class="na">0</span>'}</td><td>${ratio}</td><td>${fmt(b)}</td><td>${n!=null?fmt(n):'<span class="na">—</span>'}</td><td>${db!=null?fmt(db):'<span class="na">—</span>'}</td><td class="${dN>0?'best':dN<0?'worst':''}">${dN!=null?(dN>0?'+':'')+fmt(dN):'—'}</td><td class="${d1>0?'best':d1<0?'worst':''}">${d1!=null?(d1>0?'+':'')+fmt(d1):'—'}</td><td>${verdict}</td></tr>`;
+  });
+  h+='</tbody>';
+  document.getElementById('depth-tbl').innerHTML=h;
+}
+
+// ── DATA TABLE ──
+function renderDataTable() {
+  document.getElementById('table_panel').innerHTML = `<div class="card"><h2>Full Data Table</h2>
+    <div class="filter-row"><label>Metric:</label><select id="met-sel"><option value="cdr3">CDR3 Cα RMSD</option><option value="cdr3_aa">CDR3 All-Atom</option><option value="cdr1">CDR1 Cα</option><option value="cdr2">CDR2 Cα</option><option value="fit_rmsd">Fit RMSD</option><option value="ptm">pTM</option></select></div>
+    <div class="table-scroll"><table id="full-tbl"></table></div></div>`;
+  const render = () => {
+    const met=document.getElementById('met-sel').value, hb=met==='ptm';
+    const s=[...DATA].sort((a,b)=>a.pdb_id.localeCompare(b.pdb_id));
+    let h='<thead><tr><th>PDB</th><th>Baseline</th><th>Nanodb</th><th>1984csv</th><th>Best</th><th>Δ (1984 vs base)</th></tr></thead><tbody>';
+    s.forEach(d=>{
+      const b=v(d,'baseline',met),n=v(d,'nanodb',met),db=v(d,'db1984',met);
+      const vals=[b,n,db].filter(x=>x!=null);
+      const best=vals.length?(hb?Math.max(...vals):Math.min(...vals)):null;
+      const delta=(b!=null&&db!=null)?(hb?db-b:b-db):null;
+      const fc=x=>{if(x==null)return'<span class="na">—</span>';return `<span class="${x===best?'best':''}">${fmt(x)}</span>`;};
+      const bl=vals.length?(best===b?'Baseline':best===n?'Nanodb':'1984csv'):'—';
+      const ds=delta!=null?`<span class="${delta>0?'best':delta<0?'worst':''}">${delta>0?'+':''}${fmt(delta)}</span>`:'—';
+      h+=`<tr><td><strong>${d.pdb_id}</strong></td><td>${fc(b)}</td><td>${fc(n)}</td><td>${fc(db)}</td><td>${bl}</td><td>${ds}</td></tr>`;
+    });
+    h+='</tbody>';
+    document.getElementById('full-tbl').innerHTML=h;
+  };
+  document.getElementById('met-sel').onchange=render;
+  render();
+}
+
+renderOverview(); renderComparison(); renderDepth(); renderDataTable();
+</script>
+</body>
+</html>
