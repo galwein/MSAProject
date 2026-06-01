@@ -78,8 +78,9 @@ Both steps are local, run on cinder, no SLURM.
 
 ### 1a · `scripts/preprocess/extract_cdrs_from_fasta.py`
 
-Annotates the VH chain with AbNumber (IMGT scheme) and writes a manifest TSV
-that downstream stages read.
+Extracts CDR1/CDR2/CDR3 (IMGT scheme, via AbNumber) from a VH sequence and
+writes them to a manifest TSV that downstream stages read. For multi-chain
+input FASTAs it also picks the VH chain by reference to a chain mapping.
 
 ```bash
 # Put your FASTA(s) in any folder; the script reads ALL *.fasta in --fastas-dir.
@@ -91,10 +92,10 @@ python3 scripts/preprocess/extract_cdrs_from_fasta.py \
 
 | Flag | Meaning |
 |---|---|
-| `--fastas-dir` | Directory of `.fasta`/`.fa` files (one VH per file). Subfolders are ignored. |
-| `--output-dir` | Where the clean per-target VH FASTAs are written. |
-| `--output-tsv` | Path to the manifest. Columns: `pdb_id, cdr1, cdr2, cdr3, vh_fasta, has_light_chain`. |
-| `--chain-csv`  | *Legacy.* Only needed for multi-chain FASTAs where you must tell the script which chain is VH. Skip for single-record VH FASTAs. |
+| `--fastas-dir` | Directory of `.fasta`/`.fa` files (one or more records per file). Subfolders are ignored. |
+| `--output-tsv` | **The real output.** One row per input file: `pdb_id, cdr1, cdr2, cdr3, vh_fasta, has_light_chain`. |
+| `--output-dir` | Per-input VH FASTA (single-record, single-line). For single-record input this is a normalised copy; for multi-chain input only the heavy chain is kept. |
+| `--chain-csv`  | *Optional, legacy.* Maps `pdb_id → heavy-chain letter` for multi-chain FASTAs from pdb2fasta. Skip for single-record inputs (default chain letter `H` is used if needed). |
 
 Common variations:
 - **One target at a time:** create a one-file folder before invoking. The

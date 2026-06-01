@@ -2,29 +2,34 @@
 """
 extract_cdrs_from_fasta.py
 
-Extract CDR1/2/3 (IMGT scheme) from VH FASTAs and write a manifest TSV
-for use as query inputs in the MSA pipeline.
+Primary job: **extract CDR1/CDR2/CDR3 (IMGT scheme)** from a VH sequence
+using AbNumber, and write a manifest TSV that the MSA pipeline consumes.
 
-Supports two input modes:
+Secondary job: for multi-chain FASTAs, also **pick the VH chain** by
+reference to a chain mapping (--chain-csv), so downstream stages don't
+have to know which chain letter is the heavy chain.
 
-1. **Single-record VH FASTAs** (preferred):
-   One VH per file. Common producers: SAbDab `sabdab_downloader.py`,
-   any manual extraction, AlphaFold input prep.
-   Each file contains exactly one VH sequence — no chain mapping needed.
-
-2. **Legacy multi-chain FASTAs** (backward-compatible):
-   Multi-chain FASTAs from pdb2fasta with headers like :A, :B.
-   Requires --chain-csv to identify the nanobody chain.
+Inputs / outputs
+----------------
+- --fastas-dir : directory of FASTA files (one or more records per file)
+- --output-tsv : the real output. One row per input file:
+                 pdb_id  cdr1  cdr2  cdr3  vh_fasta  has_light_chain
+- --output-dir : per-input VH FASTA written here (single-record, single-line).
+                 - Single-record input → essentially a normalised copy.
+                 - Multi-chain input   → only the heavy chain is kept.
+- --chain-csv  : (optional, legacy) maps pdb_id → heavy-chain letter for
+                 multi-chain FASTAs from pdb2fasta. Skip for single-record
+                 inputs (default chain letter 'H' is used if needed).
 
 Usage
 -----
-# Single-record VH FASTAs (typical workflow — no --chain-csv needed):
+# Single-record VH FASTAs (typical):
 python3 scripts/preprocess/extract_cdrs_from_fasta.py \
     --fastas-dir  data/benchfold/sabdab_dataset_fastas/ \
     --output-dir  data/benchfold/vh_fastas/ \
     --output-tsv  data/benchfold/cdrs.tsv
 
-# Legacy multi-chain FASTAs:
+# Multi-chain FASTAs (need --chain-csv to pick VH):
 python3 scripts/preprocess/extract_cdrs_from_fasta.py \
     --fastas-dir  data/benchfold/fastas_sabdab/ \
     --output-dir  data/benchfold/vh_fastas/ \
