@@ -94,7 +94,7 @@ python3 scripts/preprocess/extract_cdrs_from_fasta.py \
 |---|---|
 | `--fastas-dir` | Directory of `.fasta`/`.fa` files (one or more records per file). Subfolders are ignored. |
 | `--output-tsv` | **The real output.** One row per input file: `pdb_id, cdr1, cdr2, cdr3, vh_fasta, has_light_chain`. |
-| `--output-dir` | Per-input VH FASTA (single-record, single-line). For single-record input this is a normalised copy; for multi-chain input only the heavy chain is kept. |
+| `--output-dir` | Per-input VH FASTA (single-record, single-line). The path of this file ends up in the TSV's `vh_fasta` column and is opened by the MSA pipeline as the query record — so this dir is required, not optional. For single-record input it's a normalised copy; for multi-chain input only the heavy chain is kept. |
 | `--chain-csv`  | *Optional, legacy.* Maps `pdb_id → heavy-chain letter` for multi-chain FASTAs from pdb2fasta. Skip for single-record inputs (default chain letter `H` is used if needed). |
 
 Common variations:

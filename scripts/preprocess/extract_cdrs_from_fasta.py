@@ -15,6 +15,9 @@ Inputs / outputs
 - --output-tsv : the real output. One row per input file:
                  pdb_id  cdr1  cdr2  cdr3  vh_fasta  has_light_chain
 - --output-dir : per-input VH FASTA written here (single-record, single-line).
+                 The path of this file goes into the TSV's `vh_fasta` column
+                 and is opened by the downstream MSA pipeline as the query
+                 record — so this dir is REQUIRED (not just for inspection).
                  - Single-record input → essentially a normalised copy.
                  - Multi-chain input   → only the heavy chain is kept.
 - --chain-csv  : (optional, legacy) maps pdb_id → heavy-chain letter for
