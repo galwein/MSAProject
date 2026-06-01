@@ -35,10 +35,10 @@ echo "  input : $INPUT_DIR"
 echo "  output: $OUTPUT_DIR"
 echo
 
-# run_af_gpu_on_all_jobs.sh discovers each *.json under -i and sbatches one
+# submit_af3_jobs.sh discovers each *.json under -i and sbatches one
 # GPU job per JSON. Single-target here -> one sbatch.
 set -x
-bash scripts/af_runners/run_af_gpu_on_all_jobs.sh \
+bash scripts/af_runners/submit_af3_jobs.sh \
     -i "$INPUT_DIR" \
     -o "$OUTPUT_DIR"
 { set +x; } 2>/dev/null

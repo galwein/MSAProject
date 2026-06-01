@@ -2,7 +2,7 @@
 
 # Script to run AlphaFold GPU inference on all job folders
 # Each subfolder should contain one JSON job file
-# Usage: ./run_af_gpu_on_all_jobs.sh -i <jobs_folder> -o <output_dir> -d <db_dir> [-s <script_path>]
+# Usage: ./submit_af3_jobs.sh -i <jobs_folder> -o <output_dir> -d <db_dir> [-s <script_path>]
 
 set -e  # Exit on error
 

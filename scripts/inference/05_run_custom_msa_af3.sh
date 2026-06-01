@@ -30,7 +30,7 @@ echo "  output: $OUTPUT_DIR"
 echo
 
 set -x
-bash scripts/af_runners/run_af_gpu_on_all_jobs.sh \
+bash scripts/af_runners/submit_af3_jobs.sh \
     -i "$INPUT_DIR" \
     -o "$OUTPUT_DIR"
 { set +x; } 2>/dev/null

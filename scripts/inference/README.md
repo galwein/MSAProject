@@ -52,7 +52,7 @@ cdrs.tsv  +  prebuilt mmseqs_cdr_db/cdr3_db_1984csv
 results/msa_<mode>_<DB>/<TARGET>/hits.a3m
 
 job_base/<TARGET>/<TARGET>.json
-   │  af_runners/run_af_gpu_on_all_jobs.sh   (phoenix, SLURM)
+   │  af_runners/submit_af3_jobs.sh   (phoenix, SLURM)
    ▼
 baseline_af3/<TARGET>/<TARGET>_data.json   (templates for stage 4)
 baseline_af3/<TARGET>/<TARGET>_model.cif   (baseline prediction)
@@ -62,7 +62,7 @@ hits.a3m + baseline _data.json
    │  msa_builder/patch_missing_msa_fields.py
    ▼
 job_with_msa/<TARGET>/<TARGET>.json
-   │  af_runners/run_af_gpu_on_all_jobs.sh   (phoenix, SLURM)
+   │  af_runners/submit_af3_jobs.sh   (phoenix, SLURM)
    ▼
 custom_msa_af3/<TARGET>/<TARGET>_model.cif   (custom-MSA prediction)
 
@@ -202,14 +202,14 @@ fall back to CDR1/CDR2 when CDR3 is too short.
 
 ---
 
-## Stage 3 — Baseline AF3 (`scripts/af_runners/run_af_gpu_on_all_jobs.sh`)
+## Stage 3 — Baseline AF3 (`scripts/af_runners/submit_af3_jobs.sh`)
 
 SLURM job on **phoenix** (GPU, ~1 – 3 h). Runs vanilla AF3 — no custom MSA.
 Outputs the predicted CIF **and** `*_data.json`, which contains the
 template hits we re-use in stage 4.
 
 ```bash
-bash scripts/af_runners/run_af_gpu_on_all_jobs.sh \
+bash scripts/af_runners/submit_af3_jobs.sh \
     -i inference_runs/<TARGET>/job_base/<TARGET>/ \
     -o inference_runs/<TARGET>/baseline_af3/
 ```
@@ -278,7 +278,7 @@ two; 4b makes sure `pairedMsa=""` and `templates=[]` exist as fallbacks.
 Same script as stage 3, different input/output dirs:
 
 ```bash
-bash scripts/af_runners/run_af_gpu_on_all_jobs.sh \
+bash scripts/af_runners/submit_af3_jobs.sh \
     -i inference_runs/<TARGET>/job_with_msa/<TARGET>/ \
     -o inference_runs/<TARGET>/custom_msa_af3/
 ```
@@ -357,7 +357,7 @@ sbatch --job-name=msa_$TARGET \
 # wait for COMPLETED, then ssh to phoenix:
 
 # --- Stage 3 (phoenix, SLURM) ---
-bash scripts/af_runners/run_af_gpu_on_all_jobs.sh \
+bash scripts/af_runners/submit_af3_jobs.sh \
     -i inference_runs/$TARGET/job_base/$TARGET/ \
     -o inference_runs/$TARGET/baseline_af3/
 
@@ -373,7 +373,7 @@ python3 scripts/msa_builder/patch_missing_msa_fields.py \
     inference_runs/$TARGET/job_with_msa/
 
 # --- Stage 5 (phoenix, SLURM) ---
-bash scripts/af_runners/run_af_gpu_on_all_jobs.sh \
+bash scripts/af_runners/submit_af3_jobs.sh \
     -i inference_runs/$TARGET/job_with_msa/$TARGET/ \
     -o inference_runs/$TARGET/custom_msa_af3/
 ```

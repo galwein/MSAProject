@@ -81,7 +81,7 @@ Gateway nodes have SLURM only via login shell (`bash -l`), not default zsh.
 1. **CDR3 Search**: `scripts/cdr_search/mmseqs_cdr_search.py` — searches CDR3 against OAS DB
 2. **MSA Build**: `scripts/msa_builder/matches_to_fasta.py` + `build_a3m.py` — FASTA → mafft → A3M
 3. **Job Assembly**: `scripts/msa_builder/inject_msa_to_af3_json.py --templates-from <baseline_data.json>` then `scripts/msa_builder/patch_missing_msa_fields.py` — injects A3M + baseline templates into job JSON and back-fills `pairedMsa=""` / `templates=[]` if missing
-4. **AF3 Inference**: `scripts/af_runners/run_af_gpu_on_all_jobs.sh -i <jobs> -o <out>` — GPU inference on phoenix
+4. **AF3 Inference**: `scripts/af_runners/submit_af3_jobs.sh -i <jobs> -o <out>` — GPU inference on phoenix
 5. **Analysis**: `scripts/analysis/compare_runs.py` — RMSD comparison + grid plots
 
 For end-to-end inference on a brand-new nanobody (using the pre-built DBs),
