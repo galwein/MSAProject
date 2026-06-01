@@ -1,282 +1,384 @@
 # Inference Pipeline — User Guide
 
-Predict the structure of a **new nanobody** using the custom CDR-MSA + AF3
-pipeline, reusing the pre-built OAS camel databases (no DB rebuild required).
+Run the custom CDR-MSA + AlphaFold3 pipeline on the HUJI cluster for a
+**new nanobody** (or any VH chain). All heavy artifacts (130M-entry OAS
+camel CDR DBs, AF3 weights) are already on the cluster — do not rebuild them.
 
-> **Audience:** lab members who bring a VH FASTA and want a prediction.
-> Everything heavy (130M-entry CDR DB, AF3 weights) is already on the cluster.
+> **Shortcut path:** if you just want to predict one nanobody with the
+> production defaults, skip this guide and use the wrappers documented in
+> [`WRAPPERS.md`](WRAPPERS.md). Six commands, zero parameter choices.
+>
+> This guide is the **primary reference** for anyone who needs to change a
+> parameter, swap a DB, or run only part of the pipeline.
 
 ---
 
-## 0. Prerequisites (do once)
+## 0. Setup (once)
 
-- SSH access to **cinder** (CPU jobs + prep) and **phoenix** (GPU jobs)
-- Membership in the `dina` lab group (write access to `/cs/labs/dina/lotemtzur/MSAproject/`)
-- A single-record VH FASTA for your target — one chain, the deposited sequence,
-  e.g. `myNb_01.fasta`:
+- SSH access to **cinder** (CPU jobs + prep) and **phoenix** (GPU jobs).
+- Project root on the cluster: `/cs/labs/dina/lotemtzur/MSAproject`. Run
+  every command below from there.
+- Activate the env when running Python helpers directly:
+  ```bash
+  source /sci/labs/dina/bshor/projects/af_combdock/tools/conda_install/miniconda3/etc/profile.d/conda.sh
+  conda activate /cs/labs/dina/galwein/rmsd_env_py39
   ```
-  >myNb_01
-  EVQLVESGGGLVQPGGSLRLSCAASGFTFSSYAMSWVRQAPGKGLEWVSAISG...VSS
+- (Optional but recommended) populate the navigation symlinks once:
+  ```bash
+  bash scripts/inference/setup_links.sh
+  ls scripts/inference/_links/
+  # → preprocess  cdr_search  msa_builder  af_job_generators  af_runners
+  #   analysis  mmseqs_cdr_db  results
   ```
-
-The pipeline is 5 mandatory stages + 1 optional analysis stage. Each stage is
-**one wrapper script** in `scripts/inference/`. You SSH in once, then copy-paste
-the commands stage by stage and wait for the SLURM jobs to finish in between.
-
-## Naming convention
-
-Pick a short, unique `<TARGET>` id (letters, digits, underscores — no spaces).
-Used in every path. All outputs land under:
-
-```
-/cs/labs/dina/lotemtzur/MSAproject/inference_runs/<TARGET>/
-    inputs/<TARGET>.fasta
-    vh/<TARGET>.fasta
-    cdrs.tsv
-    job_base/<TARGET>/<TARGET>.json
-    baseline_af3/<TARGET>/      # stage 3 output (incl. _data.json with templates)
-    job_with_msa/<TARGET>/<TARGET>.json
-    custom_msa_af3/<TARGET>/    # stage 5 output: predicted structure + scores
-    rmsd/                       # stage 6 (optional)
-```
-
-The MMseqs2 hits land at the shared results path
-`results/msa_default_1984csv/<TARGET>/hits.a3m` (this is where all production
-MSAs live; the wrappers know to look there).
+  Then `scripts/inference/_links/cdr_search/` etc. point straight at the real
+  scripts; no `cd` gymnastics required.
 
 ---
 
-## Pipeline at a glance
+## Pipeline overview
 
-| # | Stage | Where | Wall-clock | Wrapper |
-|---|---|---|---|---|
-| 1 | Extract CDRs + build base job JSON | cinder, no SLURM | seconds | `01_prepare_target.sh` |
-| 2 | CDR MMseqs2 search + mafft → `hits.a3m` | cinder, SLURM (CPU) | ~30 min – 2 h | `02_run_msa.sh` |
-| 3 | Baseline AF3 (also produces templates we reuse) | phoenix, SLURM (GPU) | ~1 – 3 h | `03_run_baseline_af3.sh` |
-| 4 | Inject MSA + templates into a new job JSON | cinder, no SLURM | seconds | `04_inject_msa.sh` |
-| 5 | Custom-MSA AF3 inference | phoenix, SLURM (GPU) | ~1 – 3 h | `05_run_custom_msa_af3.sh` |
-| 6 | (Optional) RMSD vs a crystal structure | cinder, no SLURM | seconds | `06_compare.sh` |
+```
+VH FASTA
+   │  preprocess/extract_sabdab_cdrs.py   (CDR1/2/3 manifest + clean VH)
+   ▼
+cdrs.tsv  +  af_job_generators/job_generator_from_fasta.py
+   │                                       (base AF3 job JSON)
+   ▼
+job_base/<TARGET>/<TARGET>.json
+   │
+   ├─► cdr_search/run_msa_pipeline.sh   (cinder, SLURM)
+   │      → results/msa_<mode>_<DB>/<TARGET>/hits.a3m
+   │
+   └─► af_runners/run_af_gpu_on_all_jobs.sh   (phoenix, SLURM)
+          → baseline_af3/<TARGET>/<TARGET>_data.json   (templates for stage 4)
+          → baseline_af3/<TARGET>/<TARGET>_model.cif   (baseline prediction)
 
-Stages 3, 4 and 5 are strictly serial: stage 4 needs stage 3's `_data.json`,
-stage 5 needs stage 4's job JSON. **Wait for each SLURM job to finish before
-running the next wrapper.**
+hits.a3m + baseline _data.json
+   │  msa_builder/inject_msa_to_af3_json.py --templates-from …
+   │  msa_builder/patch_missing_msa_fields.py
+   ▼
+job_with_msa/<TARGET>/<TARGET>.json
+   │
+   └─► af_runners/run_af_gpu_on_all_jobs.sh   (phoenix, SLURM)
+          → custom_msa_af3/<TARGET>/<TARGET>_model.cif   (custom-MSA prediction)
+
+(optional) analysis/get_af_cdrs_rmsd.py — per-CDR RMSD vs crystal
+```
+
+Five mandatory stages + one optional analysis stage. Stages 3 → 4 → 5 are
+strictly serial (4 needs 3's `_data.json`; 5 needs 4's job JSON). Within a
+stage, multiple targets can run in parallel — just submit one SLURM job per
+target.
 
 ---
 
-## Step-by-step
+## Stage 1 — Extract CDRs and build the base AF3 job JSON
 
-### Setup (once per session)
+Both steps are local, run on cinder, no SLURM.
+
+### 1a · `scripts/preprocess/extract_sabdab_cdrs.py`
+
+Annotates the VH chain with AbNumber (IMGT scheme) and writes a manifest TSV
+that downstream stages read.
 
 ```bash
-ssh cinder
-bash -l    # SLURM commands are only in PATH under a login shell
-cd /cs/labs/dina/lotemtzur/MSAproject
-
-# Put your input FASTA somewhere readable, e.g.:
-mkdir -p ~/inputs
-cp /path/to/myNb_01.fasta ~/inputs/myNb_01.fasta
+# Put your FASTA(s) in any folder; the script reads ALL *.fasta in --fastas-dir.
+python3 scripts/preprocess/extract_sabdab_cdrs.py \
+    --fastas-dir  /path/to/my_fastas/ \
+    --output-dir  inference_runs/<TARGET>/vh/ \
+    --output-tsv  inference_runs/<TARGET>/cdrs.tsv
 ```
 
-All commands below assume you're at `/cs/labs/dina/lotemtzur/MSAproject` on
-**cinder**. The wrappers handle the `sbatch` submissions for you.
+| Flag | Meaning |
+|---|---|
+| `--fastas-dir` | Directory of `.fasta`/`.fa` files (one VH per file). Subfolders are ignored. |
+| `--output-dir` | Where the clean per-target VH FASTAs are written. |
+| `--output-tsv` | Path to the manifest. Columns: `pdb_id, cdr1, cdr2, cdr3, vh_fasta, has_light_chain`. |
+| `--chain-csv`  | *Legacy.* Only needed for multi-chain FASTAs where you must tell the script which chain is VH. Skip for single-record VH FASTAs. |
+
+Common variations:
+- **One target at a time:** create a one-file folder before invoking. The
+  wrapper `01_prepare_target.sh` does exactly this.
+- **AbNumber fails / CDR3 empty:** the input isn't a clean VH (truncated,
+  non-Ig, signal peptide attached). Fix the FASTA before retrying.
+
+### 1b · `scripts/af_job_generators/job_generator_from_fasta.py`
+
+Produces the AF3 job JSON (no MSA, no templates yet).
+
+```bash
+python3 scripts/af_job_generators/job_generator_from_fasta.py \
+    inference_runs/<TARGET>/vh/<TARGET>.fasta \
+    inference_runs/<TARGET>/job_base/ \
+    --job_name <TARGET>          # deterministic dir name; omit for timestamped
+```
+
+| Flag | Meaning |
+|---|---|
+| positional `fasta_file` | FASTA to convert. Each record becomes a separate chain in one job. |
+| positional `output_dir` | Job folder is created at `<output_dir>/<job_name>/<job_name>.json`. |
+| `--job_name` | Override the default `job_<fasta_basename>_<timestamp>` (recommended for reproducible paths). |
+| `--model_seeds` | One or more ints. AF3 runs N independent samples. Default `1`. Try `--model_seeds 1 2 3` for 3 seeds. |
+| `--exclude_ids` / `--include-only` | Drop or keep specific chain letters from the FASTA. |
 
 ---
 
-### Stage 1 — Prepare target (cinder, no SLURM)
+## Stage 2 — CDR-based MSA (`scripts/cdr_search/run_msa_pipeline.sh`)
 
-*Why:* AF3 needs (a) a job JSON with the VH sequence and (b) a CDR3 string to
-search for. AbNumber pulls the CDRs from the VH sequence; `cdrs.tsv` is the
-1-row manifest the next stage consumes.
-
-```bash
-bash scripts/inference/01_prepare_target.sh myNb_01 ~/inputs/myNb_01.fasta
-```
-
-Check:
-```bash
-column -t -s $'\t' inference_runs/myNb_01/cdrs.tsv
-ls inference_runs/myNb_01/job_base/myNb_01/myNb_01.json
-```
-
-If the CDR3 column is empty, AbNumber failed (non-Ig sequence, truncated
-chain). The MSA stage will then fall back to CDR1/CDR2 hits only — useable but
-lower recall.
-
----
-
-### Stage 2 — Build the MSA (cinder, SLURM, ~30 min – 2 h)
-
-*Why:* this is the project's contribution — instead of AF3's generic MSA, we
-search the CDR3 against 130M OAS camel CDR3s and build a domain-specific MSA.
+SLURM job on **cinder** (CPU, ~30 min – 2 h). Calls
+`mmseqs_cdr_search.py multi-search` then `matches_to_fasta.py` then
+`build_a3m.py` end-to-end.
 
 ```bash
-bash scripts/inference/02_run_msa.sh myNb_01
+sbatch --job-name=msa_<TARGET> \
+    scripts/cdr_search/run_msa_pipeline.sh \
+    <TARGET> <CDR_MANIFEST> <SEARCH_MODE> <DB_SUFFIX>
 ```
 
-The wrapper `sbatch`s `scripts/cdr_search/run_msa_pipeline.sh` with the
-production defaults (`default` mode, `1984csv` DB) and prints the JobID.
-
-Monitor:
-```bash
-squeue -u $USER
-sacct -u $USER --starttime=$(date +%F) --format=JobID,JobName%30,State,Elapsed -n
-```
-
-When `State = COMPLETED`, verify:
-```bash
-ls -la results/msa_default_1984csv/myNb_01/hits.a3m
-grep -c '^>' results/msa_default_1984csv/myNb_01/hits.a3m   # query + hit count
-```
-
-A healthy CDR3 search produces hundreds to thousands of hits. **0 hits** means
-the CDR3 was too short (≤10 aa) for k-mer prefilter — see *Failure modes*.
-
----
-
-### Stage 3 — Baseline AF3 (phoenix, SLURM, ~1 – 3 h)
-
-*Why:* we need two things from baseline AF3:
-  1. The `_data.json` it produces contains AF3's template search results,
-     which stage 4 copies into our custom-MSA job (AF3 requires the
-     `templates` field whenever a custom MSA is given).
-  2. A baseline structure for stage-6 RMSD comparison.
-
-```bash
-# From cinder: hop to phoenix
-ssh phoenix
-bash -l
-cd /cs/labs/dina/lotemtzur/MSAproject
-
-bash scripts/inference/03_run_baseline_af3.sh myNb_01
-```
-
-When `State = COMPLETED`, verify:
-```bash
-ls -la inference_runs/myNb_01/baseline_af3/myNb_01/myNb_01_data.json
-ls -la inference_runs/myNb_01/baseline_af3/myNb_01/myNb_01_model.cif
-```
-
----
-
-### Stage 4 — Inject MSA + templates (cinder, no SLURM)
-
-*Why:* combine outputs of stages 2 and 3 into a single AF3 job JSON. The
-wrapper:
-- injects `hits.a3m` as `unpairedMsa`,
-- copies `templates` from the baseline `_data.json`,
-- sets `pairedMsa=""` and `templates=[]` defensively if anything is missing
-  (AF3 requires all three).
-
-```bash
-ssh cinder    # back to cinder
-bash -l
-cd /cs/labs/dina/lotemtzur/MSAproject
-
-bash scripts/inference/04_inject_msa.sh myNb_01
-```
-
-Check:
-```bash
-ls -la inference_runs/myNb_01/job_with_msa/myNb_01/myNb_01.json
-python3 -c "import json; d=json.load(open('inference_runs/myNb_01/job_with_msa/myNb_01/myNb_01.json')); p=d['sequences'][0]['protein']; print('unpairedMsa lines:', p['unpairedMsa'].count(chr(10))+1, 'templates:', len(p['templates']))"
-```
-
----
-
-### Stage 5 — Custom-MSA AF3 inference (phoenix, SLURM, ~1 – 3 h)
-
-*Why:* this is the prediction you came for — AF3 using your CDR-specific MSA
-instead of its default MSA.
-
-```bash
-ssh phoenix
-bash -l
-cd /cs/labs/dina/lotemtzur/MSAproject
-
-bash scripts/inference/05_run_custom_msa_af3.sh myNb_01
-```
-
-When `State = COMPLETED`, the prediction is at:
-```
-inference_runs/myNb_01/custom_msa_af3/myNb_01/myNb_01_model.cif
-inference_runs/myNb_01/custom_msa_af3/myNb_01/ranking_scores.csv
-```
-
-You're done. The CIF can be opened in PyMOL/ChimeraX directly.
-
----
-
-### Stage 6 (OPTIONAL) — RMSD vs crystal (cinder, no SLURM)
-
-*Why:* if you already have a crystal for this nanobody, compare baseline vs
-custom-MSA per-CDR Cα RMSDs to quantify the gain.
-
-```bash
-bash scripts/inference/06_compare.sh myNb_01 /path/to/renum_myNb_01.pdb
-cat inference_runs/myNb_01/rmsd/summary.txt
-```
-
-The crystal PDB should be chain-H, ideally pre-renumbered 1..N
-(see `data/benchAbsGray/Xtal/nanobody/` for the established naming pattern).
-
----
-
-## Running multiple targets
-
-Each wrapper takes one `<TARGET>`. Loop in bash:
-
-```bash
-TARGETS=(myNb_01 myNb_02 myNb_03)
-
-# stage 1 — sequential (cheap)
-for t in "${TARGETS[@]}"; do
-    bash scripts/inference/01_prepare_target.sh "$t" ~/inputs/"$t".fasta
-done
-
-# stage 2 — parallel SLURM submits
-for t in "${TARGETS[@]}"; do
-    bash scripts/inference/02_run_msa.sh "$t"
-done
-
-# wait until all stage-2 jobs are COMPLETED (squeue), THEN run stage 3 on phoenix
-ssh phoenix
-bash -l
-cd /cs/labs/dina/lotemtzur/MSAproject
-for t in myNb_01 myNb_02 myNb_03; do
-    bash scripts/inference/03_run_baseline_af3.sh "$t"
-done
-
-# ...and so on for stages 4 / 5 / 6
-```
-
----
-
-## Failure modes & fixes
-
-| Symptom | Cause | Fix |
+| Positional arg | Production default | Meaning |
 |---|---|---|
-| `cdrs.tsv` has empty CDR3 column | AbNumber couldn't annotate (non-Ig, truncated VH) | Re-check the input FASTA is the deposited VH and contains the full domain (≥110 aa, starts with `EVQL`/`QVQL`-like FWR1). |
-| `hits.a3m` has only 1 entry (query only) | CDR3 ≤10 aa → MMseqs2 k-mer prefilter gets <2 seeds | Expected behaviour for ultra-short CDR3s. The MSA pipeline auto-falls back to CDR1/CDR2 if CDR3 is too short, but for some nanobodies all three CDRs are short and recall is unavoidably low. |
-| Stage 3 `_data.json` missing | AF3 GPU job failed/was killed | Check `sacct` — look at the slurm `*.out`/`*.err` for the failed job. Common causes: requested GPU type unavailable, walltime exceeded. Re-submit. |
-| Stage 5 AF3 raises `ValueError: A3M first sequence mismatch` | `unpairedMsa[0]` ≠ job JSON `sequence` (FWR4 truncation bug) | Re-run stage 4 — it has padding logic. If still failing, the VH FASTA used in stage 1 may differ from the version AbNumber re-emitted; inspect `inference_runs/<TARGET>/vh/<TARGET>.fasta`. |
-| Stage 5 AF3 raises `ValueError: pairedMsa missing` | Job JSON missing the field | Re-run stage 4 (the `patch_missing_msa_fields.py` safety net handles this). |
-| Stage 6 RMSD wildly worse for custom MSA on one target | Possible multi-nanobody PDB (different chain in crystal vs deposited FASTA) | See `AGENTS.md → 7q6c_0` note — audit which chain is in the crystal. Rare. |
+| `<TARGET>` | (required) | Row id in the manifest. Output goes to `results/msa_<MODE>_<DB>/<TARGET>/`. |
+| `<CDR_MANIFEST>` | `data/benchAbsGray/cdrs.tsv` | TSV from stage 1a. |
+| `<SEARCH_MODE>` | `default` | `default` = MMseqs2 auto k (=6) at `-s 7.5`. `k5` = `-k 5` (fewer seeds, more recall on short CDR3s). `exhaustive` = full Smith-Waterman (slow, max recall). |
+| `<DB_SUFFIX>` | `1984csv` | DB suffix → uses `mmseqs_cdr_db/cdr{1,2,3}_db_1984csv` (130M-entry OAS camel). Omit for the legacy 1.4M `cdr3_db_all`. |
+
+Output: `results/msa_<MODE>_<DB>/<TARGET>/hits.a3m` (+ `matches.csv`, `hits.fasta`).
+
+Behind the scenes the wrapper passes these MMseqs2 flags to
+`mmseqs_cdr_search.py multi-search` (override by calling the underlying
+script directly — see below):
+
+```
+--sensitivity 7.5    # 1–7.5; higher = slower, more sensitive
+--coverage    0.0    # cov-mode 2: aligned/query_len; 0.0 keeps everything
+--evalue      100000 # scaled for 130M DB; lower to be stricter
+--max-seqs    10000  # cap per CDR before merging
+```
+
+### Customise the search directly
+
+If you need to change the e-value, k-mer length, identity threshold, or
+search only one CDR, skip the SLURM wrapper and call the Python tool:
+
+```bash
+python3 scripts/cdr_search/mmseqs_cdr_search.py multi-search \
+    --cdr3         ARAGEGRSWYPGYYYGMDY \
+    --cdr3-db      mmseqs_cdr_db/cdr3_db_1984csv \
+    --cdr3-mapping mmseqs_cdr_db/cdr3_1984csv_mapping.jsonl \
+    --output       my_run/matches.csv \
+    --sensitivity 7.5 --coverage 0.0 --evalue 100 --max-seqs 5000 \
+    --temp-dir    my_run/tmp
+```
+
+Then run `matches_to_fasta.py` + `build_a3m.py` manually (see stage 4
+docstrings or `scripts/msa_builder/README.md`).
+
+| Search-tool flag | When to change it |
+|---|---|
+| `--cdr1` / `--cdr2` / `--cdr3` | At least one required. Combine to widen recall. |
+| `--cdr1-db` / `--cdr1-mapping` (etc.) | Point at a different prebuilt DB. |
+| `--evalue` | Lower (e.g. `100`) for stricter hits; default `100000` is calibrated for 130M DB. |
+| `--max-seqs` | Cap hits per CDR. Raise for rare CDR3s, lower to limit MSA size. |
+| `--sensitivity` | Drop to 4–6 if you want faster runs and don't need max recall. |
+| `-k / --kmer-length` | `0` = auto. Set `5` for short CDR3s to widen prefilter. |
+| `--exhaustive-search` | Full Smith-Waterman; ignore k-mer prefilter. Slow but exhaustive. |
+| `--coverage` | `0.0`–`1.0` with `--cov-mode 2`. The wrapper uses `0.0`. |
+
+### Inspect / cap the resulting MSA
+
+```bash
+grep -c '^>' results/msa_default_1984csv/<TARGET>/hits.a3m   # query + hits
+head -2     results/msa_default_1984csv/<TARGET>/hits.a3m   # confirm query is first row
+```
+
+A healthy CDR3 search produces hundreds to thousands of hits. **1 hit
+(query only)** = CDR3 ≤10 aa or e-value too strict; the pipeline will
+fall back to CDR1/CDR2 when CDR3 is too short.
 
 ---
 
-## What NOT to touch
+## Stage 3 — Baseline AF3 (`scripts/af_runners/run_af_gpu_on_all_jobs.sh`)
 
-- `mmseqs_cdr_db/cdr3_db_1984csv*` — pre-built 130M-entry DB. Rebuilding takes ~24 h.
-- `data/oas_unpaired_camels/` — source CSVs for the DB.
-- `/cs/usr/bshor/.../localalphafold3/` — AF3 weights and `databases/`.
+SLURM job on **phoenix** (GPU, ~1 – 3 h). Runs vanilla AF3 — no custom MSA.
+Outputs the predicted CIF **and** `*_data.json`, which contains the
+template hits we re-use in stage 4.
 
-These are configured automatically by the wrappers. Don't move or rename them.
+```bash
+bash scripts/af_runners/run_af_gpu_on_all_jobs.sh \
+    -i inference_runs/<TARGET>/job_base/<TARGET>/ \
+    -o inference_runs/<TARGET>/baseline_af3/
+```
+
+| Flag | Meaning |
+|---|---|
+| `-i` | Folder of job folders. The script `find`s every `*.json` under it and `sbatch`s one GPU job per JSON. |
+| `-o` | Output root. Each job writes `<job_name>/{<job_name>_model.cif,_data.json,ranking_scores.csv,...}`. |
+| `-d` | AF3 DB dir. Default `/cs/usr/bshor/.../databases` — almost never override. |
+| `-s` | AF3 GPU sbatch script. Default `run_af_on_gpu.sh` at repo root; override to use `run_af_inference_only.sh` or `run_af_data_pipeline.sh`. |
+| `--dry-run` | Print the sbatch commands without submitting. |
+
+GPU-side flags (constraints, vmem, walltime) live in
+`run_af_on_gpu.sh` / `run_af_inference_only.sh` SBATCH headers — edit
+those if you need a different GPU class or longer walltime.
+
+Verify when COMPLETED:
+
+```bash
+ls inference_runs/<TARGET>/baseline_af3/<TARGET>/<TARGET>_data.json
+ls inference_runs/<TARGET>/baseline_af3/<TARGET>/<TARGET>_model.cif
+```
 
 ---
 
-## Where to go deeper
+## Stage 4 — Inject MSA + templates
 
-- `scripts/cdr_search/README.md` — MMseqs2 search internals
-- `scripts/msa_builder/README.md` — A3M assembly and injection internals
-- `AGENTS.md` (repo root) — design decisions, known bugs, sequence-source notes
-- `MSAproject.wiki/` — daily summaries of decisions made during development
+Two short Python calls, both local on cinder (no SLURM):
+
+```bash
+# 4a · inject the A3M and copy the templates from the baseline _data.json
+python3 scripts/msa_builder/inject_msa_to_af3_json.py \
+    --json           inference_runs/<TARGET>/job_base/<TARGET>/<TARGET>.json \
+    --a3m            results/msa_default_1984csv/<TARGET>/hits.a3m \
+    --templates-from inference_runs/<TARGET>/baseline_af3/<TARGET>/<TARGET>_data.json \
+    --output         inference_runs/<TARGET>/job_with_msa/<TARGET>/<TARGET>.json
+
+# 4b · safety net: ensure pairedMsa="" and templates=[] exist on every chain
+python3 scripts/msa_builder/patch_missing_msa_fields.py \
+    inference_runs/<TARGET>/job_with_msa/
+```
+
+Why both calls: AF3 requires `unpairedMsa`, `pairedMsa`, **and** `templates`
+to be present whenever a custom MSA is supplied. Step 4a writes the first
+two; 4b makes sure `pairedMsa=""` and `templates=[]` exist as fallbacks.
+
+| `inject_msa_to_af3_json.py` flag | Meaning |
+|---|---|
+| `--json` | Base job JSON from stage 1b. |
+| `--a3m` | A3M from stage 2 (must start with the same sequence as the job). |
+| `--chain-id` | Which protein chain to inject into. Default: first protein. |
+| `--templates-from` | Baseline `_data.json` whose `templates` field to copy. Skip for "no templates". |
+| `--copy-paired-msa` | Also copy `pairedMsa` from `--templates-from`. Useful only for multimer runs. |
+| `--paired-msa` | Inject a separate `pairedMsa` A3M. Multimer-only. |
+| `--in-place` | Overwrite `--json`. Mutually exclusive with `--output`. |
+
+| `patch_missing_msa_fields.py` flag | Meaning |
+|---|---|
+| positional `jobs_dir` | Root dir; the script walks subfolders for `*.json`. |
+| `--dry-run` | Report what would change, don't write. |
+
+---
+
+## Stage 5 — Custom-MSA AF3 inference
+
+Same script as stage 3, different input/output dirs:
+
+```bash
+bash scripts/af_runners/run_af_gpu_on_all_jobs.sh \
+    -i inference_runs/<TARGET>/job_with_msa/<TARGET>/ \
+    -o inference_runs/<TARGET>/custom_msa_af3/
+```
+
+This is "the answer": `inference_runs/<TARGET>/custom_msa_af3/<TARGET>/<TARGET>_model.cif`.
+
+---
+
+## Stage 6 (optional) — RMSD vs crystal
+
+Only useful if you already have a reference structure.
+
+```bash
+python3 scripts/analysis/get_af_cdrs_rmsd.py \
+    <crystal.pdb> H \
+    inference_runs/<TARGET>/custom_msa_af3/<TARGET>/<TARGET>_model.cif A \
+    imgt
+```
+
+Positionals: `<true_pdb> <true_heavy_chain> <af_cif> <af_heavy_chain> [scheme]`.
+The renum_*.pdb crystals in this repo use chain `H`; AF3 predictions use
+chain `A` (or whatever you passed in stage 1b).
+
+For a side-by-side baseline-vs-custom comparison, also run it against
+`baseline_af3/<TARGET>/<TARGET>_model.cif` and diff the per-CDR numbers.
+For dataset-wide comparison plots, see `scripts/analysis/compare_runs.py`.
+
+---
+
+## Prebuilt artifacts — do NOT rebuild
+
+| Path | What | Why not to rebuild |
+|---|---|---|
+| `mmseqs_cdr_db/cdr{1,2,3}_db_1984csv*` | 130M-entry OAS camel CDR DBs | Rebuilds take ~24 h and require all source CSVs in `data/oas_unpaired_camels/`. |
+| `mmseqs_cdr_db/cdr3_db_all*` | Legacy 1.4M DB | Kept for back-compat. |
+| `/cs/usr/bshor/.../localalphafold3/databases/` | AF3 sequence + template DBs | Maintained centrally. |
+| `/cs/usr/bshor/.../models/` | AF3 weights | Maintained centrally. |
+
+If you genuinely need to rebuild a CDR DB (new OAS dump, different organism),
+see `scripts/cdr_search/build_cdr_dbs.sh` — but talk to the maintainer first.
+
+---
+
+## End-to-end manual example (no wrappers)
+
+Useful as a template if you want to change two or three params:
+
+```bash
+TARGET=demoNb_01
+ROOT=/cs/labs/dina/lotemtzur/MSAproject
+cd $ROOT
+
+source /sci/labs/dina/bshor/projects/af_combdock/tools/conda_install/miniconda3/etc/profile.d/conda.sh
+conda activate /cs/labs/dina/galwein/rmsd_env_py39
+
+# --- Stage 1 ---
+mkdir -p inference_runs/$TARGET/{inputs,vh,job_base}
+cp /path/to/$TARGET.fasta  inference_runs/$TARGET/inputs/$TARGET.fasta
+mkdir -p inference_runs/$TARGET/_in && cp inference_runs/$TARGET/inputs/$TARGET.fasta inference_runs/$TARGET/_in/
+
+python3 scripts/preprocess/extract_sabdab_cdrs.py \
+    --fastas-dir inference_runs/$TARGET/_in \
+    --output-dir inference_runs/$TARGET/vh \
+    --output-tsv inference_runs/$TARGET/cdrs.tsv
+
+python3 scripts/af_job_generators/job_generator_from_fasta.py \
+    inference_runs/$TARGET/inputs/$TARGET.fasta \
+    inference_runs/$TARGET/job_base/ \
+    --job_name $TARGET
+
+# --- Stage 2 (cinder, SLURM) ---
+sbatch --job-name=msa_$TARGET \
+    scripts/cdr_search/run_msa_pipeline.sh \
+    $TARGET $ROOT/inference_runs/$TARGET/cdrs.tsv default 1984csv
+
+# wait for COMPLETED, then ssh to phoenix:
+
+# --- Stage 3 (phoenix, SLURM) ---
+bash scripts/af_runners/run_af_gpu_on_all_jobs.sh \
+    -i inference_runs/$TARGET/job_base/$TARGET/ \
+    -o inference_runs/$TARGET/baseline_af3/
+
+# wait for COMPLETED, then back on cinder:
+
+# --- Stage 4 ---
+python3 scripts/msa_builder/inject_msa_to_af3_json.py \
+    --json           inference_runs/$TARGET/job_base/$TARGET/$TARGET.json \
+    --a3m            results/msa_default_1984csv/$TARGET/hits.a3m \
+    --templates-from inference_runs/$TARGET/baseline_af3/$TARGET/${TARGET}_data.json \
+    --output         inference_runs/$TARGET/job_with_msa/$TARGET/$TARGET.json
+python3 scripts/msa_builder/patch_missing_msa_fields.py \
+    inference_runs/$TARGET/job_with_msa/
+
+# --- Stage 5 (phoenix, SLURM) ---
+bash scripts/af_runners/run_af_gpu_on_all_jobs.sh \
+    -i inference_runs/$TARGET/job_with_msa/$TARGET/ \
+    -o inference_runs/$TARGET/custom_msa_af3/
+```
+
+---
+
+## See also
+
+- [`WRAPPERS.md`](WRAPPERS.md) — the shortcut path (six bash wrappers, no
+  parameter choices).
+- `scripts/cdr_search/README.md` — deeper notes on MMseqs2 search & DB build.
+- `scripts/msa_builder/README.md` — A3M assembly internals.
+- `AGENTS.md` (repo root) — design decisions, sequence-source rules, known bugs.
