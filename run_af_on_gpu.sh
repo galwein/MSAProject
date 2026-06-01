@@ -2,7 +2,9 @@
 
 #SBATCH --mem=20G
 #SBATCH --time=48:00:00
-#SBATCH --exclude=creek-01,creek-02,firth-02,firth-01,hasufel-01
+#SBATCH --exclude=creek-01,creek-02,firth-02,firth-01,hasufel-01,khan-02
+#SBATCH --killable
+#SBATCH --requeue
 #SBATCH --gres=gg:g4,vmem:20g
 
 setenv PATH $PATH':/sci/labs/dina/bshor/projects/af_combdock/tools/conda_install/miniconda3/bin'
