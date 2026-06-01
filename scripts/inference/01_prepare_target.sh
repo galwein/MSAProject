@@ -68,7 +68,8 @@ fi
 CDR3=$(echo "$ROW" | cut -f4)
 if [ -z "$CDR3" ]; then
     echo "WARNING: CDR3 is empty for $TARGET. AbNumber may have failed on this sequence."
-    echo "         The MSA stage will fall back to CDR1/CDR2 (less recall)."
+    echo "         The MSA stage will skip CDR3 search and try CDR1/CDR2,"
+    echo "         but those are usually too short to produce hits either."
 fi
 echo "Manifest: $(cdrs_tsv "$TARGET")"
 column -t -s $'\t' "$(cdrs_tsv "$TARGET")"

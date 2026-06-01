@@ -100,8 +100,8 @@ ls inference_runs/myNb_01/job_base/myNb_01/myNb_01.json
 ```
 
 If the CDR3 column is empty, AbNumber failed (non-Ig sequence, truncated
-chain). The MSA stage will then fall back to CDR1/CDR2 hits only — useable but
-lower recall.
+chain). The MSA stage will then try CDR1/CDR2, but those are usually
+too short to produce hits — recall will be very low or zero.
 
 ---
 
@@ -130,7 +130,8 @@ grep -c '^>' results/msa_default_1984csv/myNb_01/hits.a3m   # query + hit count
 ```
 
 A healthy CDR3 search produces hundreds to thousands of hits. **0 hits** means
-the CDR3 was too short (≤10 aa) for k-mer prefilter — see *Failure modes*.
+the CDR3 was too short (under ~10 aa) for the k-mer prefilter to find
+seeds — see *Failure modes*.
 
 ---
 
@@ -257,7 +258,7 @@ done
 | Symptom | Cause | Fix |
 |---|---|---|
 | `cdrs.tsv` has empty CDR3 column | AbNumber couldn't annotate (non-Ig, truncated VH) | Re-check the input FASTA is the deposited VH and contains the full domain (≥110 aa, starts with `EVQL`/`QVQL`-like FWR1). |
-| `hits.a3m` has only 1 entry (query only) | CDR3 ≤10 aa → MMseqs2 k-mer prefilter gets <2 seeds | Expected behaviour for ultra-short CDR3s. The MSA pipeline auto-falls back to CDR1/CDR2 if CDR3 is too short, but for some nanobodies all three CDRs are short and recall is unavoidably low. |
+| `hits.a3m` has only 1 entry (query only) | Query too short for the MMseqs2 k-mer prefilter (k=6 default). A query of length n yields n−k+1 k-mers, so CDR3 = 8 aa → 3 seeds, 10 aa → 5 seeds; recall collapses below ~10 aa. CDR1/CDR2 are inherently 5–7 aa, so the "fallback" rarely rescues anything. | For CDR3 ≈ 7–10 aa, retry with `<SEARCH_MODE>=k5` (`-k 5` widens the prefilter) or `<SEARCH_MODE>=exhaustive` (skips prefilter entirely — slow but exhaustive). Raising `--evalue` or `--max-seqs` will not help when the prefilter found nothing. |
 | Stage 3 `_data.json` missing | AF3 GPU job failed/was killed | Check `sacct` — look at the slurm `*.out`/`*.err` for the failed job. Common causes: requested GPU type unavailable, walltime exceeded. Re-submit. |
 | Stage 5 AF3 raises `ValueError: A3M first sequence mismatch` | `unpairedMsa[0]` ≠ job JSON `sequence` (FWR4 truncation bug) | Re-run stage 4 — it has padding logic. If still failing, the VH FASTA used in stage 1 may differ from the version AbNumber re-emitted; inspect `inference_runs/<TARGET>/vh/<TARGET>.fasta`. |
 | Stage 5 AF3 raises `ValueError: pairedMsa missing` | Job JSON missing the field | Re-run stage 4 (the `patch_missing_msa_fields.py` safety net handles this). |

@@ -248,8 +248,30 @@ head -2     results/msa_default_1984csv/<TARGET>/hits.a3m   # confirm query is f
 ```
 
 A healthy CDR3 search produces hundreds to thousands of hits. **1 hit
-(query only)** = CDR3 ≤10 aa or e-value too strict; the pipeline will
-fall back to CDR1/CDR2 when CDR3 is too short.
+(query only) typically means:**
+
+- **CDR3 short for the k-mer prefilter.** MMseqs2 at default `k=6` reads
+  the query as overlapping 6-mers; a query of length `n` produces
+  `n − k + 1` k-mers. So CDR3 = 8 aa → only 3 seeds; CDR3 = 10 aa → 5
+  seeds. Below ~10 aa the prefilter loses statistical power and the
+  search returns ~0 hits regardless of e-value. The wrapper actively
+  skips the CDR3 search when CDR3 < 8 aa (see `run_msa_pipeline.sh`),
+  because at that point the prefilter is noise.
+- **The same problem makes CDR1/CDR2 unhelpful in practice.** CDR1/CDR2
+  are typically 5–7 aa long — below or right at the k=6 threshold — so
+  even when the wrapper "falls back" to CDR1/CDR2 searches, they
+  contribute few or zero hits. In practice CDR3 is the only viable
+  search target; the CDR1/CDR2 fallback rarely rescues the MSA.
+- **E-value too strict.** Lower `--evalue` than the production default
+  (`100000`) shrinks the hit list. See **E-value scaling** above.
+
+For short-CDR3 targets, the most effective remediations are:
+
+| Try | What it does |
+|---|---|
+| `<SEARCH_MODE>=k5` (or call the tool with `-k 5`) | Smaller k-mer = more seeds per query; widens the prefilter. Reasonable rescue for CDR3 ≈ 7–10 aa. |
+| `<SEARCH_MODE>=exhaustive` | Skips k-mer prefilter entirely (full Smith-Waterman). Slow but guaranteed to find anything statistically significant. |
+| Raise `--max-seqs` and/or `--evalue` | Only helps when the prefilter found *something* — won't conjure hits from nothing. |
 
 ---
 
