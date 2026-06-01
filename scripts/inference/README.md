@@ -39,28 +39,32 @@ camel CDR DBs, AF3 weights) are already on the cluster — do not rebuild them.
 
 ```
 VH FASTA
-   │  preprocess/extract_cdrs_from_fasta.py   (CDR1/2/3 manifest + clean VH)
+   │
+   ├─► preprocess/extract_cdrs_from_fasta.py   (CDR1/2/3 → manifest)
+   │      → cdrs.tsv
+   │
+   └─► af_job_generators/job_generator_from_fasta.py   (base AF3 job JSON)
+          → job_base/<TARGET>/<TARGET>.json
+
+cdrs.tsv  +  prebuilt mmseqs_cdr_db/cdr3_db_1984csv
+   │  cdr_search/run_msa_pipeline.sh   (cinder, SLURM)
    ▼
-cdrs.tsv  +  af_job_generators/job_generator_from_fasta.py
-   │                                       (base AF3 job JSON)
-   ▼
+results/msa_<mode>_<DB>/<TARGET>/hits.a3m
+
 job_base/<TARGET>/<TARGET>.json
-   │
-   ├─► cdr_search/run_msa_pipeline.sh   (cinder, SLURM)
-   │      → results/msa_<mode>_<DB>/<TARGET>/hits.a3m
-   │
-   └─► af_runners/run_af_gpu_on_all_jobs.sh   (phoenix, SLURM)
-          → baseline_af3/<TARGET>/<TARGET>_data.json   (templates for stage 4)
-          → baseline_af3/<TARGET>/<TARGET>_model.cif   (baseline prediction)
+   │  af_runners/run_af_gpu_on_all_jobs.sh   (phoenix, SLURM)
+   ▼
+baseline_af3/<TARGET>/<TARGET>_data.json   (templates for stage 4)
+baseline_af3/<TARGET>/<TARGET>_model.cif   (baseline prediction)
 
 hits.a3m + baseline _data.json
    │  msa_builder/inject_msa_to_af3_json.py --templates-from …
    │  msa_builder/patch_missing_msa_fields.py
    ▼
 job_with_msa/<TARGET>/<TARGET>.json
-   │
-   └─► af_runners/run_af_gpu_on_all_jobs.sh   (phoenix, SLURM)
-          → custom_msa_af3/<TARGET>/<TARGET>_model.cif   (custom-MSA prediction)
+   │  af_runners/run_af_gpu_on_all_jobs.sh   (phoenix, SLURM)
+   ▼
+custom_msa_af3/<TARGET>/<TARGET>_model.cif   (custom-MSA prediction)
 
 (optional) analysis/get_af_cdrs_rmsd.py — per-CDR RMSD vs crystal
 ```
