@@ -80,6 +80,11 @@ target.
 
 Both steps are local, run on cinder, no SLURM.
 
+> **Batch mode.** Every stage wrapper accepts a `--from-file <targets.tsv>`
+> flag instead of a single `<TARGET>`. See [Running many targets](#running-many-targets)
+> for the file format. The single-target form below works exactly the same;
+> the batch form just iterates it.
+
 ### 1a · `scripts/preprocess/extract_cdrs_from_fasta.py`
 
 Extracts CDR1/CDR2/CDR3 (IMGT scheme, via AbNumber) from a VH sequence and
@@ -400,6 +405,55 @@ chain `A` (or whatever you passed in stage 1b).
 For a side-by-side baseline-vs-custom comparison, also run it against
 `baseline_af3/<TARGET>/<TARGET>_model.cif` and diff the per-CDR numbers.
 For dataset-wide comparison plots, see `scripts/analysis/compare_runs.py`.
+
+---
+
+## Running many targets
+
+Every wrapper accepts `--from-file <targets.tsv>` instead of a single
+`<TARGET>`. The targets file is one row per target, with optional columns:
+
+```
+# target_id           fasta_path                              crystal_pdb (optional, stage 6)
+7ox1_sanity           data/sabdab_test/vh_fastas/7ox1_0.fasta data/.../renum_7ox1_0.pdb
+demo_02               /path/to/demo_02.fasta
+demo_03               /path/to/demo_03.fasta                  /path/to/renum_demo_03.pdb
+```
+
+- Lines starting with `#` and blank lines are ignored.
+- **Column 1** = `target_id` — used by every stage.
+- **Column 2** = `fasta_path` — required by stage 1 (1a/1b); ignored by stages 2–5.
+- **Column 3** = `crystal_pdb` — required by stage 6 only; rows with empty
+  col 3 are silently skipped by stage 6.
+
+See [`targets.tsv.example`](targets.tsv.example) for a working starter file.
+
+Run each stage exactly once across the whole set:
+
+```bash
+# stage 1 — local, processes every row sequentially
+bash scripts/inference/01_prepare_target.sh        --from-file targets.tsv
+
+# stage 2 — submits one SLURM job per row, returns immediately
+bash scripts/inference/02_run_msa.sh               --from-file targets.tsv
+
+# wait until all stage-2 jobs are COMPLETED (squeue), then on phoenix:
+bash scripts/inference/03_run_baseline_af3.sh      --from-file targets.tsv
+
+# wait, then back on cinder:
+bash scripts/inference/04_inject_msa.sh            --from-file targets.tsv
+
+# then on phoenix:
+bash scripts/inference/05_run_custom_msa_af3.sh    --from-file targets.tsv
+
+# optional, on cinder:
+bash scripts/inference/06_compare.sh               --from-file targets.tsv
+```
+
+In batch mode, **stages 2 / 3 / 5 submit one SLURM job per row** (they print
+the JobIDs as they go). Stages 1, 4 and 6 iterate the same file locally
+in a single process. The strict serial dependency 3 → 4 → 5 still holds:
+wait for **all** stage-N jobs to finish before launching stage N+1.
 
 ---
 

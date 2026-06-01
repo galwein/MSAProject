@@ -20,44 +20,65 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=_lib.sh
 source "$SCRIPT_DIR/_lib.sh"
 
-if [ $# -ne 1 ]; then
-    echo "Usage: $0 <TARGET>"
+usage() {
+    cat >&2 <<EOF
+Usage:
+  $0 <TARGET>
+  $0 --from-file <targets.tsv>      # uses column 1 only
+EOF
     exit 1
-fi
-TARGET="$1"
+}
 
+if [ $# -lt 1 ]; then usage; fi
+if [ "$1" = "--from-file" ]; then
+    [ $# -ne 2 ] && usage
+else
+    [ $# -ne 1 ] && usage
+fi
+parse_iteration_args "$@"
 ensure_at_project_root
-require_file "$(job_base_json "$TARGET")"    "Run 01_prepare_target.sh first."
-require_file "$(msa_a3m "$TARGET")"          "Run 02_run_msa.sh and wait for the SLURM job to finish."
-require_file "$(baseline_data_json "$TARGET")" "Run 03_run_baseline_af3.sh and wait for the SLURM job to finish."
 
 # shellcheck disable=SC1091
 source /sci/labs/dina/bshor/projects/af_combdock/tools/conda_install/miniconda3/etc/profile.d/conda.sh
 conda activate "$AF3_CONDA_ENV"
 
-OUT_JOB_DIR="$(job_with_msa_dir "$TARGET")/$TARGET"
-mkdir -p "$OUT_JOB_DIR"
-OUT_JSON="$(job_with_msa_json "$TARGET")"
+NEXT_HINT=""
+for line in "${ITER_LINES[@]}"; do
+    TARGET=$(printf '%s\n' "$line" | awk '{print $1}')
+    [ -z "$TARGET" ] && { echo "ERROR: empty target id in row '$line'" >&2; exit 1; }
 
-print_header "Stage 4 — Inject MSA + templates"
-echo "  base JSON      : $(job_base_json "$TARGET")"
-echo "  A3M            : $(msa_a3m "$TARGET")"
-echo "  templates from : $(baseline_data_json "$TARGET")"
-echo "  output JSON    : $OUT_JSON"
-echo
+    require_file "$(job_base_json "$TARGET")"      "Run 01_prepare_target.sh first for $TARGET."
+    require_file "$(msa_a3m "$TARGET")"            "Run 02_run_msa.sh and wait for the SLURM job to finish for $TARGET."
+    require_file "$(baseline_data_json "$TARGET")" "Run 03_run_baseline_af3.sh and wait for the SLURM job to finish for $TARGET."
 
-python3 scripts/msa_builder/inject_msa_to_af3_json.py \
-    --json           "$(job_base_json "$TARGET")" \
-    --a3m            "$(msa_a3m "$TARGET")" \
-    --templates-from "$(baseline_data_json "$TARGET")" \
-    --output         "$OUT_JSON"
+    OUT_JOB_DIR="$(job_with_msa_dir "$TARGET")/$TARGET"
+    mkdir -p "$OUT_JOB_DIR"
+    OUT_JSON="$(job_with_msa_json "$TARGET")"
 
-# Safety net: ensure pairedMsa and templates fields exist on every protein
-# entry (AF3 raises if any of unpairedMsa/pairedMsa/templates are missing).
-python3 scripts/msa_builder/patch_missing_msa_fields.py "$(job_with_msa_dir "$TARGET")"
+    print_header "Stage 4 — Inject MSA + templates :: $TARGET"
+    echo "  base JSON      : $(job_base_json "$TARGET")"
+    echo "  A3M            : $(msa_a3m "$TARGET")"
+    echo "  templates from : $(baseline_data_json "$TARGET")"
+    echo "  output JSON    : $OUT_JSON"
 
-require_file "$OUT_JSON" "inject_msa_to_af3_json.py did not produce the expected output."
+    python3 scripts/msa_builder/inject_msa_to_af3_json.py \
+        --json           "$(job_base_json "$TARGET")" \
+        --a3m            "$(msa_a3m "$TARGET")" \
+        --templates-from "$(baseline_data_json "$TARGET")" \
+        --output         "$OUT_JSON"
+
+    # Safety net: ensure pairedMsa and templates fields exist on every protein
+    # entry (AF3 raises if any of unpairedMsa/pairedMsa/templates are missing).
+    python3 scripts/msa_builder/patch_missing_msa_fields.py "$(job_with_msa_dir "$TARGET")"
+
+    require_file "$OUT_JSON" "inject_msa_to_af3_json.py did not produce the expected output."
+    NEXT_HINT="$TARGET"
+done
 
 echo ""
-echo "DONE. Next step:"
-echo "    bash scripts/inference/05_run_custom_msa_af3.sh $TARGET"
+echo "DONE for ${#ITER_LINES[@]} target(s). Next step:"
+if [ "${#ITER_LINES[@]}" -eq 1 ]; then
+    echo "    bash scripts/inference/05_run_custom_msa_af3.sh $NEXT_HINT"
+else
+    echo "    bash scripts/inference/05_run_custom_msa_af3.sh --from-file <targets.tsv>"
+fi

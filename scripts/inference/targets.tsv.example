@@ -1,0 +1,22 @@
+# Targets file format for `--from-file` mode of every stage wrapper.
+#
+# Columns (tab- OR whitespace-separated). Each stage reads only the
+# columns it needs; the others are optional:
+#   col 1 : target_id  (required, all stages)
+#   col 2 : fasta_path (required by stage 1; ignored by stages 2-5; ignored by stage 6)
+#   col 3 : crystal_pdb (required by stage 6 — optional otherwise; missing/empty → stage 6 skips that target)
+#
+# Blank lines and lines starting with '#' are ignored.
+#
+# Usage:
+#   bash scripts/inference/01_prepare_target.sh        --from-file targets.tsv
+#   bash scripts/inference/02_run_msa.sh               --from-file targets.tsv
+#   bash scripts/inference/03_run_baseline_af3.sh      --from-file targets.tsv
+#   bash scripts/inference/04_inject_msa.sh            --from-file targets.tsv
+#   bash scripts/inference/05_run_custom_msa_af3.sh    --from-file targets.tsv
+#   bash scripts/inference/06_compare.sh               --from-file targets.tsv
+#
+# target_id           fasta_path                                                 crystal_pdb
+7ox1_sanity           data/sabdab_test/vh_fastas/7ox1_0.fasta                    data/benchAbsGray/Xtal/nanobody/bound/renum_7ox1_0.pdb
+# demo_02             /cs/labs/dina/lotemtzur/MSAproject/data/myNbs/demo_02.fasta
+# demo_03             /cs/labs/dina/lotemtzur/MSAproject/data/myNbs/demo_03.fasta  /cs/labs/dina/lotemtzur/MSAproject/data/myNbs/renum_demo_03.pdb

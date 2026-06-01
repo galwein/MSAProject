@@ -15,47 +15,75 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=_lib.sh
 source "$SCRIPT_DIR/_lib.sh"
 
-if [ $# -ne 1 ]; then
-    echo "Usage: $0 <TARGET>"
+usage() {
+    cat >&2 <<EOF
+Usage:
+  $0 <TARGET>
+  $0 --from-file <targets.tsv>      # uses column 1 only
+EOF
     exit 1
+}
+
+if [ $# -lt 1 ]; then usage; fi
+if [ "$1" = "--from-file" ]; then
+    [ $# -ne 2 ] && usage
+else
+    [ $# -ne 1 ] && usage
 fi
-TARGET="$1"
-
+parse_iteration_args "$@"
 ensure_at_project_root
-require_file "$(cdrs_tsv "$TARGET")" \
-    "Run 01_prepare_target.sh first to create the CDR manifest."
 
-# run_msa_pipeline.sh paths in column 5 of cdrs.tsv are relative to the
-# project root — that's what we sbatch from, so they resolve correctly.
-CDRS_REL="${PROJECT_ROOT}/inference_runs/${TARGET}/cdrs.tsv"
+SUBMITTED_JOBS=()
+EXPECTED_OUTS=()
+for line in "${ITER_LINES[@]}"; do
+    TARGET=$(printf '%s\n' "$line" | awk '{print $1}')
+    [ -z "$TARGET" ] && { echo "ERROR: empty target id in row '$line'" >&2; exit 1; }
 
-print_header "Stage 2 — MMseqs2 + mafft (cinder, SLURM)"
-JOB_NAME="msa_${TARGET}"
-EXPECTED_OUT="$(msa_a3m "$TARGET")"
+    require_file "$(cdrs_tsv "$TARGET")" \
+        "Run 01_prepare_target.sh first to create the CDR manifest for $TARGET."
 
-echo "Submitting MSA job:"
-echo "  target  : $TARGET"
-echo "  mode    : $SEARCH_MODE"
-echo "  DB      : $DB_SUFFIX"
-echo "  output  : $EXPECTED_OUT"
-echo
+    # run_msa_pipeline.sh paths in column 5 of cdrs.tsv are relative to the
+    # project root — that's what we sbatch from, so they resolve correctly.
+    CDRS_REL="${PROJECT_ROOT}/inference_runs/${TARGET}/cdrs.tsv"
 
-set -x
-sbatch --job-name="$JOB_NAME" \
-    scripts/cdr_search/run_msa_pipeline.sh \
-    "$TARGET" "$CDRS_REL" "$SEARCH_MODE" "$DB_SUFFIX"
-{ set +x; } 2>/dev/null
+    print_header "Stage 2 — MMseqs2 + mafft (cinder, SLURM) :: $TARGET"
+    JOB_NAME="msa_${TARGET}"
+    EXPECTED_OUT="$(msa_a3m "$TARGET")"
+    echo "  target  : $TARGET"
+    echo "  mode    : $SEARCH_MODE"
+    echo "  DB      : $DB_SUFFIX"
+    echo "  output  : $EXPECTED_OUT"
+
+    SBATCH_OUT=$(sbatch --parsable --job-name="$JOB_NAME" \
+        scripts/cdr_search/run_msa_pipeline.sh \
+        "$TARGET" "$CDRS_REL" "$SEARCH_MODE" "$DB_SUFFIX")
+    echo "  JobID   : $SBATCH_OUT"
+    SUBMITTED_JOBS+=("$SBATCH_OUT $TARGET")
+    EXPECTED_OUTS+=("$EXPECTED_OUT")
+done
 
 cat <<EOF
 
-Submitted. Monitor with:
+Submitted ${#SUBMITTED_JOBS[@]} job(s). Monitor with:
     squeue -u \$USER
     sacct -u \$USER --starttime=\$(date +%F) --format=JobID,JobName%30,State,Elapsed -n
 
-When the job finishes, verify:
-    ls -la $EXPECTED_OUT
-    grep -c '^>' $EXPECTED_OUT   # number of hits + query
-
-Next step (after the MSA job is DONE):
-    bash scripts/inference/03_run_baseline_af3.sh $TARGET
+Submitted JobIDs:
 EOF
+printf '    %s\n' "${SUBMITTED_JOBS[@]}"
+
+cat <<EOF
+
+When all jobs are DONE, verify A3M outputs:
+EOF
+printf '    ls -la %s\n' "${EXPECTED_OUTS[@]}"
+
+if [ "${#ITER_LINES[@]}" -eq 1 ]; then
+    echo
+    echo "Next step (after the job is DONE):"
+    echo "    bash scripts/inference/03_run_baseline_af3.sh $(printf '%s\n' "${ITER_LINES[0]}" | awk '{print $1}')"
+else
+    echo
+    echo "Next step (after all jobs are DONE):"
+    echo "    bash scripts/inference/03_run_baseline_af3.sh --from-file <targets.tsv>"
+fi

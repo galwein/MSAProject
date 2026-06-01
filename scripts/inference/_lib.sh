@@ -60,3 +60,62 @@ ensure_at_project_root() {
         exit 1
     fi
 }
+
+# parse_iteration_args "$@"
+#
+# Two modes:
+#   1. Single target  : positional args are the target's columns, e.g.
+#                       "01_prepare_target.sh 7ox1_sanity /path/to.fasta"
+#                       → ITER_LINES=( "7ox1_sanity<TAB>/path/to.fasta" )
+#   2. Batch from file: "--from-file targets.tsv"
+#                       → ITER_LINES is one element per non-blank, non-comment
+#                         line of the file (tab-separated as in the file)
+#
+# Targets file format (tab- or whitespace-separated):
+#   # comments and blank lines are ignored
+#   target_id   [col2]   [col3]   ...
+# Each wrapper knows which columns it expects (col1 is always the TARGET id).
+#
+# After the call, iterate with:
+#   for line in "${ITER_LINES[@]}"; do
+#       TARGET=$(printf '%s\n' "$line" | awk '{print $1}')
+#       EXTRA=$(printf  '%s\n' "$line" | awk '{print $2}')
+#       ...
+#   done
+parse_iteration_args() {
+    ITER_LINES=()
+    if [ "${1:-}" = "--from-file" ]; then
+        local file="${2:-}"
+        if [ -z "$file" ]; then
+            echo "ERROR: --from-file requires a path to a targets file" >&2
+            exit 1
+        fi
+        if [ ! -f "$file" ]; then
+            echo "ERROR: targets file not found: $file" >&2
+            exit 1
+        fi
+        # Strip comments (everything from '#' to end of line) and skip blank lines.
+        local line stripped
+        while IFS= read -r line || [ -n "$line" ]; do
+            stripped="${line%%#*}"
+            # rtrim
+            stripped="${stripped%"${stripped##*[![:space:]]}"}"
+            [ -z "$stripped" ] && continue
+            ITER_LINES+=("$stripped")
+        done < "$file"
+        if [ "${#ITER_LINES[@]}" -eq 0 ]; then
+            echo "ERROR: targets file has no usable rows: $file" >&2
+            exit 1
+        fi
+    else
+        # Single-target mode: join all positional args with tabs.
+        local joined=""
+        local first=1
+        for a in "$@"; do
+            if [ $first -eq 1 ]; then joined="$a"; first=0
+            else joined="${joined}	$a"
+            fi
+        done
+        ITER_LINES=("$joined")
+    fi
+}
