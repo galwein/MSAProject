@@ -263,9 +263,20 @@ python3 scripts/msa_builder/patch_missing_msa_fields.py \
     inference_runs/<TARGET>/job_with_msa/
 ```
 
-Why both calls: AF3 requires `unpairedMsa`, `pairedMsa`, **and** `templates`
-to be present whenever a custom MSA is supplied. Step 4a writes the first
-two; 4b makes sure `pairedMsa=""` and `templates=[]` exist as fallbacks.
+Why both calls: AF3 imposes a hard validation rule — whenever **any**
+custom MSA is supplied on a chain, that chain must carry **all three**
+fields (`unpairedMsa`, `pairedMsa`, `templates`). Missing any of them
+makes AF3 raise before inference starts.
+
+- **4a** (`inject_msa_to_af3_json.py`) writes `unpairedMsa` from the A3M
+  and, if `--templates-from` is given, copies `templates` from the
+  baseline `_data.json`. It does **not** set `pairedMsa` unless you also
+  pass `--paired-msa` or `--copy-paired-msa`.
+- **4b** (`patch_missing_msa_fields.py`) walks every `*.json` under the
+  given dir; for each protein chain that has `unpairedMsa`, it back-fills
+  `pairedMsa=""` and `templates=[]` if they're missing. **Idempotent and
+  never overwrites existing values** — running it on an already-correct
+  JSON is a no-op. Always safe to run as a final step.
 
 | `inject_msa_to_af3_json.py` flag | Meaning |
 |---|---|
