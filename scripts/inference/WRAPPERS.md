@@ -225,31 +225,56 @@ The crystal PDB should be chain-H, ideally pre-renumbered 1..N
 
 ## Running multiple targets
 
-Each wrapper takes one `<TARGET>`. Loop in bash:
+Every wrapper accepts `--from-file <targets.tsv>` instead of a single
+`<TARGET>`. One file describes the whole batch; every stage reads it.
+
+### Targets file format
+
+One row per target, tab- or whitespace-separated. Lines starting with `#`
+and blank lines are ignored.
+
+```
+# target_id           fasta_path                              crystal_pdb (optional, stage 6 only)
+myNb_01               ~/inputs/myNb_01.fasta                  ~/crystals/renum_myNb_01.pdb
+myNb_02               ~/inputs/myNb_02.fasta
+myNb_03               ~/inputs/myNb_03.fasta                  ~/crystals/renum_myNb_03.pdb
+```
+
+| Column | Required by | Notes |
+|---|---|---|
+| 1 — `target_id` | every stage | Used as the per-target dir name and AF3 job name. |
+| 2 — `fasta_path` | stage 1 only | Ignored by stages 2-5. |
+| 3 — `crystal_pdb` | stage 6 only | Rows with empty col 3 are silently skipped by stage 6. |
+
+A working starter file lives at [`targets.tsv.example`](targets.tsv.example).
+
+### One command per stage
 
 ```bash
-TARGETS=(myNb_01 myNb_02 myNb_03)
+# stage 1 — local, processes every row sequentially
+bash scripts/inference/01_prepare_target.sh        --from-file targets.tsv
 
-# stage 1 — sequential (cheap)
-for t in "${TARGETS[@]}"; do
-    bash scripts/inference/01_prepare_target.sh "$t" ~/inputs/"$t".fasta
-done
+# stage 2 — submits one SLURM job per row, returns immediately
+bash scripts/inference/02_run_msa.sh               --from-file targets.tsv
 
-# stage 2 — parallel SLURM submits
-for t in "${TARGETS[@]}"; do
-    bash scripts/inference/02_run_msa.sh "$t"
-done
+# wait until all stage-2 jobs are COMPLETED (squeue), then on phoenix:
+bash scripts/inference/03_run_baseline_af3.sh      --from-file targets.tsv
 
-# wait until all stage-2 jobs are COMPLETED (squeue), THEN run stage 3 on phoenix
-ssh phoenix
-bash -l
-cd /cs/labs/dina/lotemtzur/MSAproject
-for t in myNb_01 myNb_02 myNb_03; do
-    bash scripts/inference/03_run_baseline_af3.sh "$t"
-done
+# wait, then back on cinder:
+bash scripts/inference/04_inject_msa.sh            --from-file targets.tsv
 
-# ...and so on for stages 4 / 5 / 6
+# then on phoenix:
+bash scripts/inference/05_run_custom_msa_af3.sh    --from-file targets.tsv
+
+# optional, on cinder:
+bash scripts/inference/06_compare.sh               --from-file targets.tsv
 ```
+
+**Stages 2 / 3 / 5** submit one SLURM job per row (JobIDs printed as they
+go). **Stages 1, 4, 6** iterate the file locally in a single process.
+
+The strict serial dependency 3 → 4 → 5 still holds — wait for **all**
+stage-N jobs to finish before launching stage N+1.
 
 ---
 
