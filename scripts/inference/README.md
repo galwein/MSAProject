@@ -205,8 +205,19 @@ fall back to CDR1/CDR2 when CDR3 is too short.
 ## Stage 3 — Baseline AF3 (`scripts/af_runners/submit_af3_jobs.sh`)
 
 SLURM job on **phoenix** (GPU, ~1 – 3 h). Runs vanilla AF3 — no custom MSA.
-Outputs the predicted CIF **and** `*_data.json`, which contains the
-template hits we re-use in stage 4.
+
+**Why this stage exists** (two reasons, both required by the pipeline):
+
+1. **Template extraction.** AF3 requires the `templates` field whenever a
+   custom MSA is supplied (stage 5). AF3's data pipeline runs a
+   template-hit search and writes the results into `<TARGET>_data.json`.
+   Stage 4 copies that `templates` field into the custom-MSA job JSON, so
+   stage 5 uses AF3-discovered templates rather than re-running the
+   template search.
+2. **Reference prediction.** The `<TARGET>_model.cif` produced here is the
+   "AF3 with default MSA" baseline. Stage 6 RMSDs the custom-MSA prediction
+   against the crystal *and* against this baseline, so you can see whether
+   the custom MSA actually improved the model.
 
 ```bash
 bash scripts/af_runners/submit_af3_jobs.sh \
@@ -226,11 +237,11 @@ GPU-side flags (constraints, vmem, walltime) live in
 `run_af_on_gpu.sh` / `run_af_inference_only.sh` SBATCH headers — edit
 those if you need a different GPU class or longer walltime.
 
-Verify when COMPLETED:
+Verify when COMPLETED — both outputs are needed downstream:
 
 ```bash
-ls inference_runs/<TARGET>/baseline_af3/<TARGET>/<TARGET>_data.json
-ls inference_runs/<TARGET>/baseline_af3/<TARGET>/<TARGET>_model.cif
+ls inference_runs/<TARGET>/baseline_af3/<TARGET>/<TARGET>_data.json   # → templates for stage 4
+ls inference_runs/<TARGET>/baseline_af3/<TARGET>/<TARGET>_model.cif   # → baseline for stage 6
 ```
 
 ---
