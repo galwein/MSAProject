@@ -183,12 +183,62 @@ docstrings or `scripts/msa_builder/README.md`).
 |---|---|
 | `--cdr1` / `--cdr2` / `--cdr3` | At least one required. Combine to widen recall. |
 | `--cdr1-db` / `--cdr1-mapping` (etc.) | Point at a different prebuilt DB. |
-| `--evalue` | Lower (e.g. `100`) for stricter hits; default `100000` is calibrated for 130M DB. |
+| `--evalue` | See **E-value scaling** below. Lower (e.g. `100`) for stricter hits; default `100000` is calibrated for the 130M DB. |
 | `--max-seqs` | Cap hits per CDR. Raise for rare CDR3s, lower to limit MSA size. |
 | `--sensitivity` | Drop to 4–6 if you want faster runs and don't need max recall. |
 | `-k / --kmer-length` | `0` = auto. Set `5` for short CDR3s to widen prefilter. |
 | `--exhaustive-search` | Full Smith-Waterman; ignore k-mer prefilter. Slow but exhaustive. |
-| `--coverage` | `0.0`–`1.0` with `--cov-mode 2`. The wrapper uses `0.0`. |
+| `--coverage` | See **Coverage filter** below. `0.0`–`1.0` fraction interpreted by the current `--cov-mode`. The wrapper uses `0.0` (no filter). |
+
+### E-value scaling
+
+MMseqs2 e-value (like BLAST) is roughly
+
+```
+E ≈ K · m · n · exp(-λ · S)
+```
+
+where `m` is the query length, `n` is **the total residue count of the
+database**, `S` is the alignment score, and `K`, `λ` are Karlin-Altschul
+constants for the substitution matrix. The takeaway: **`E` scales linearly
+with database size**. A hit at `--evalue 100` against a 1.4M-sequence DB is
+equivalent in significance to a hit at `--evalue ≈ 9300` against the
+130M-sequence DB.
+
+That's why the production default is `--evalue 100000`: it was originally
+`100` on the small DB and was raised ~1000× to preserve the same recall
+when we moved to the 130M DB. If you switch to a smaller DB and want the
+same strictness, **scale `--evalue` down proportionally** to the residue
+count ratio.
+
+### Coverage filter (`--cov-mode` and `--coverage`)
+
+`--coverage c` is the threshold; `--cov-mode` decides **what `c` is a
+fraction of**:
+
+| `--cov-mode` | Formula | Use when |
+|---|---|---|
+| `0` (default in raw MMseqs2) | `min(aln/m, aln/n) ≥ c` (both sides) | Both query and target should be mostly covered. |
+| `1` | `aln/n ≥ c` (target coverage) | The DB target should be mostly covered by the alignment. |
+| **`2` (what this pipeline uses)** | `aln/m ≥ c` (query coverage) | The **query** should be mostly covered. Correct for "short CDR vs long VH" — anything else makes the search return ~0 hits because a 15-aa CDR can't cover a 120-aa VH. |
+| `3` | `aln/max(m,n) ≥ c` | Coverage relative to the longer of the two. |
+| `4` | `aln/min(m,n) ≥ c` | Coverage relative to the shorter. |
+| `5` | `aln/(short seq incl. extensions) ≥ c` | Special: extensions allowed. |
+
+`c` runs `0.0`–`1.0`:
+
+- `0.0` — **no coverage filter** (the wrapper default). Keeps every hit
+  that survives the e-value cutoff.
+- `0.5` — at least half of the query (CDR) must align to the DB sequence.
+  In practice drops only ~1% of hits vs `0.0`, because MMseqs2 already
+  requires a meaningful alignment to assign an e-value.
+- `0.8` — strict; useful if you want only hits where almost the entire
+  CDR aligned. Drops more of the partial / mismatched-length hits.
+- `1.0` — exact-length alignment of the full query only. Very strict; use
+  only when you specifically want full-CDR matches.
+
+**Impact:** raising `--coverage` increases specificity (fewer false hits,
+shallower MSA) and decreases recall. Lowering it does the opposite.
 
 ### Inspect / cap the resulting MSA
 
