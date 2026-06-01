@@ -52,11 +52,12 @@ for line in "${ITER_LINES[@]}"; do
     echo "  target  : $TARGET"
     echo "  mode    : $SEARCH_MODE"
     echo "  DB      : $DB_SUFFIX"
+    echo "  DB dir  : $DB_DIR"
     echo "  output  : $EXPECTED_OUT"
 
     SBATCH_OUT=$(sbatch --parsable --job-name="$JOB_NAME" \
         scripts/cdr_search/run_msa_pipeline.sh \
-        "$TARGET" "$CDRS_REL" "$SEARCH_MODE" "$DB_SUFFIX")
+        "$TARGET" "$CDRS_REL" "$SEARCH_MODE" "$DB_SUFFIX" "$DB_DIR")
     echo "  JobID   : $SBATCH_OUT"
     SUBMITTED_JOBS+=("$SBATCH_OUT $TARGET")
     EXPECTED_OUTS+=("$EXPECTED_OUT")

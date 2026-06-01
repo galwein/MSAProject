@@ -10,9 +10,13 @@ umask 003
 # Resolve project root from this file's location (scripts/inference/_lib.sh -> ../..)
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
-# Pre-built artifacts every wrapper reuses
-DB_SUFFIX="1984csv"                          # 130M-entry OAS camel DB
-SEARCH_MODE="default"                        # MMseqs2 k=6 at s=7.5 (production)
+# Pre-built artifacts every wrapper reuses.
+# These are env-var-overridable so users can `source recipes/<name>.env`
+# before invoking a wrapper without editing any code (see WRAPPERS.md →
+# "Running with non-default parameters").
+DB_SUFFIX="${DB_SUFFIX:-1984csv}"            # 130M-entry OAS camel DB
+SEARCH_MODE="${SEARCH_MODE:-default}"        # MMseqs2 k=6 at s=7.5 (production)
+DB_DIR="${DB_DIR:-mmseqs_cdr_db}"            # CDR-DB directory (positional 5th arg of run_msa_pipeline.sh)
 CDR_MANIFEST_REL=""                          # set per-target by 01_prepare_target.sh
 AF3_CONDA_ENV="/cs/labs/dina/galwein/rmsd_env_py39"
 
