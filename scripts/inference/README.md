@@ -39,7 +39,7 @@ camel CDR DBs, AF3 weights) are already on the cluster — do not rebuild them.
 
 ```
 VH FASTA
-   │  preprocess/extract_sabdab_cdrs.py   (CDR1/2/3 manifest + clean VH)
+   │  preprocess/extract_cdrs_from_fasta.py   (CDR1/2/3 manifest + clean VH)
    ▼
 cdrs.tsv  +  af_job_generators/job_generator_from_fasta.py
    │                                       (base AF3 job JSON)
@@ -76,14 +76,14 @@ target.
 
 Both steps are local, run on cinder, no SLURM.
 
-### 1a · `scripts/preprocess/extract_sabdab_cdrs.py`
+### 1a · `scripts/preprocess/extract_cdrs_from_fasta.py`
 
 Annotates the VH chain with AbNumber (IMGT scheme) and writes a manifest TSV
 that downstream stages read.
 
 ```bash
 # Put your FASTA(s) in any folder; the script reads ALL *.fasta in --fastas-dir.
-python3 scripts/preprocess/extract_sabdab_cdrs.py \
+python3 scripts/preprocess/extract_cdrs_from_fasta.py \
     --fastas-dir  /path/to/my_fastas/ \
     --output-dir  inference_runs/<TARGET>/vh/ \
     --output-tsv  inference_runs/<TARGET>/cdrs.tsv
@@ -334,7 +334,7 @@ mkdir -p inference_runs/$TARGET/{inputs,vh,job_base}
 cp /path/to/$TARGET.fasta  inference_runs/$TARGET/inputs/$TARGET.fasta
 mkdir -p inference_runs/$TARGET/_in && cp inference_runs/$TARGET/inputs/$TARGET.fasta inference_runs/$TARGET/_in/
 
-python3 scripts/preprocess/extract_sabdab_cdrs.py \
+python3 scripts/preprocess/extract_cdrs_from_fasta.py \
     --fastas-dir inference_runs/$TARGET/_in \
     --output-dir inference_runs/$TARGET/vh \
     --output-tsv inference_runs/$TARGET/cdrs.tsv

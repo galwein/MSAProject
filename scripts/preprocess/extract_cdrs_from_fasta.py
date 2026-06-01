@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """
-extract_sabdab_cdrs.py
+extract_cdrs_from_fasta.py
 
 Extract CDR1/2/3 (IMGT scheme) from VH FASTAs and write a manifest TSV
 for use as query inputs in the MSA pipeline.
 
 Supports two input modes:
 
-1. **SAbDab-downloaded VH FASTAs** (preferred):
-   Single-chain VH files from sabdab_downloader.py (e.g. {pdb}_{Hchain}_VH.fa).
+1. **Single-record VH FASTAs** (preferred):
+   One VH per file. Common producers: SAbDab `sabdab_downloader.py`,
+   any manual extraction, AlphaFold input prep.
    Each file contains exactly one VH sequence — no chain mapping needed.
 
 2. **Legacy multi-chain FASTAs** (backward-compatible):
@@ -17,14 +18,14 @@ Supports two input modes:
 
 Usage
 -----
-# SAbDab VH FASTAs (new workflow — no --chain-csv needed):
-python3 scripts/preprocess/extract_sabdab_cdrs.py \
+# Single-record VH FASTAs (typical workflow — no --chain-csv needed):
+python3 scripts/preprocess/extract_cdrs_from_fasta.py \
     --fastas-dir  data/benchfold/sabdab_dataset_fastas/ \
     --output-dir  data/benchfold/vh_fastas/ \
     --output-tsv  data/benchfold/cdrs.tsv
 
-# Legacy multi-chain FASTAs (old workflow):
-python3 scripts/preprocess/extract_sabdab_cdrs.py \
+# Legacy multi-chain FASTAs:
+python3 scripts/preprocess/extract_cdrs_from_fasta.py \
     --fastas-dir  data/benchfold/fastas_sabdab/ \
     --output-dir  data/benchfold/vh_fastas/ \
     --output-tsv  data/benchfold/cdrs.tsv \

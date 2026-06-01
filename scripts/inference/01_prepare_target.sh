@@ -13,7 +13,7 @@
 #
 # Outputs created under inference_runs/<TARGET>/:
 #   inputs/<TARGET>.fasta
-#   vh/<TARGET>.fasta            (canonical VH FASTA written by extract_sabdab_cdrs)
+#   vh/<TARGET>.fasta            (canonical VH FASTA written by extract_cdrs_from_fasta)
 #   cdrs.tsv                     (one data row; consumed by 02_run_msa.sh)
 #   job_base/<TARGET>/<TARGET>.json
 
@@ -45,14 +45,14 @@ echo "Copied:  $DEST_FASTA"
 
 # --- 2. extract CDRs and write 1-row cdrs.tsv ------------------------------
 print_header "[2/3] Extract CDR1/2/3 (AbNumber, IMGT)"
-# extract_sabdab_cdrs.py reads ALL fastas in --fastas-dir; we point it at a
+# extract_cdrs_from_fasta.py reads ALL fastas in --fastas-dir; we point it at a
 # directory that contains only this one renamed file so the manifest has a
 # stable single row keyed by <TARGET>.
 TMP_FASTAS_DIR="$(target_root "$TARGET")/_extract_input"
 rm -rf "$TMP_FASTAS_DIR" && mkdir -p "$TMP_FASTAS_DIR"
 cp -f "$DEST_FASTA" "$TMP_FASTAS_DIR/${TARGET}.fasta"
 
-python3 scripts/preprocess/extract_sabdab_cdrs.py \
+python3 scripts/preprocess/extract_cdrs_from_fasta.py \
     --fastas-dir  "$TMP_FASTAS_DIR" \
     --output-dir  "$(vh_dir "$TARGET")" \
     --output-tsv  "$(cdrs_tsv "$TARGET")"

@@ -36,7 +36,7 @@
 #       --csvs data/benchAbsGray/Nb_Bound_meta.csv data/benchAbsGray/Nb_Unbound_meta.csv \
 #       --output-dir data/benchAbsGray/fastas/
 #
-#   python3 scripts/preprocess/extract_sabdab_cdrs.py \
+#   python3 scripts/preprocess/extract_cdrs_from_fasta.py \
 #       --fastas-dir data/benchAbsGray/fastas/ \
 #       --output-dir data/benchAbsGray/vh_fastas/ \
 #       --output-tsv data/benchAbsGray/cdrs.tsv
@@ -59,7 +59,7 @@ echo "Search mode: ${SEARCH_MODE}  →  output: ${OUTDIR}"
 ROW=$(grep -P "^${NANOBODY_NAME}\t" "$CDR_MANIFEST")
 if [ -z "$ROW" ]; then
     echo "ERROR: '${NANOBODY_NAME}' not found in manifest ${CDR_MANIFEST}."
-    echo "       Run extract_sabdab_cdrs.py first, or check the pdb_id spelling."
+    echo "       Run extract_cdrs_from_fasta.py first, or check the pdb_id spelling."
     exit 1
 fi
 CDR1=$(echo "$ROW" | cut -f2)
