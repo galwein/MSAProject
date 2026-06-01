@@ -278,6 +278,40 @@ stage-N jobs to finish before launching stage N+1.
 
 ---
 
+## Running with non-default parameters (post-tuning recipes)
+
+The wrappers are deliberately parameter-free for the common case. If you
+have done tuning and want to run a whole target list with a non-default
+recipe, the intended interface is **environment variables**, not new
+flags. They compose naturally with `--from-file`.
+
+Today, three knobs are already env-var-overridable through `_lib.sh`:
+
+```bash
+SEARCH_MODE=k5  DB_SUFFIX=1984csv  DB_DIR=/some/other/db_dir \
+    bash scripts/inference/02_run_msa.sh --from-file targets.tsv
+```
+
+Capture a tuned recipe as a `.env` file and `source` it before each
+stage so every wrapper sees the same overrides:
+
+```bash
+# my_recipe.env
+export SEARCH_MODE=k5
+export DB_SUFFIX=1984csv
+
+source my_recipe.env
+bash scripts/inference/02_run_msa.sh             --from-file targets.tsv
+# ...same env applies to every subsequent stage
+```
+
+Exposing *additional* knobs (sensitivity, e-value, post-search filters,
+etc.) is deferred — see
+[`MSA_TUNING_RESEARCH.md` §6](MSA_TUNING_RESEARCH.md#6-post-tuning-mass-running-a-non-default-recipe)
+— but the env-var pattern will not change when those land.
+
+---
+
 ## Failure modes & fixes
 
 | Symptom | Cause | Fix |

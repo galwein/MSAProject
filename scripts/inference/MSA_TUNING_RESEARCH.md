@@ -50,6 +50,24 @@ underlying benchmark composition.
 
 ## 3. Experimental design
 
+### 3.0 In-search vs post-search filtering — design rule
+
+| | In-search filter | Post-search filter |
+|---|---|---|
+| **Tuning iteration cost** | High — re-run MMseqs2 (~30 min) per setting change | Low — one MMseqs2 run feeds N experiments |
+| **Production cost (once tuned)** | Low — smaller intermediate files, less wasted work | Higher — keep the full hit set around |
+| **Reversibility** | Once filtered out, hits are gone | Always recoverable; can re-filter at any threshold |
+| **Available semantics** | Whatever MMseqs2 exposes (`--evalue`, `--coverage`, `--identity`, `-k`) | Arbitrary — anything you can write in Python (length, CDR rerank, OAS metadata, clustering) |
+
+**Rule of thumb: *tune* post-search; *deploy* in-search where possible.**
+
+For each experiment in §4 we tag where it sits (`IN-SEARCH`,
+`POST-SEARCH`, or `BOTH-AVAILABLE` when the same effect can be achieved
+both ways). For any post-search winner that has an in-search equivalent,
+the integration step (§5) prefers the in-search form for the final
+shipped configuration — it's cheaper at run-time and produces smaller
+files.
+
 ### 3.1 What we re-run, what we re-use
 
 | Stage | Re-run per experiment? | Notes |
@@ -122,7 +140,7 @@ integrated as an optional flag (initially defaulting to OFF).
 
 Cheapest → most expensive. Stop early if E1-E4 produce no winners.
 
-### E1 — Length filter
+### E1 — Length filter   `POST-SEARCH`
 
 **Hypothesis:** OAS hits whose full-VH length differs substantially from
 the query are likely truncated reads or different germline families, and
@@ -143,7 +161,7 @@ before `build_a3m.py`. Drop any sequence whose length is outside
 
 **Cost:** 10 targets × 3 non-baseline settings = 30 stage-4-5-6 runs.
 
-### E2 — Identity-based clustering
+### E2 — Identity-based clustering   `POST-SEARCH` (in-search has no clustering)
 
 **Hypothesis:** OAS over-samples certain donors / clones; near-duplicate
 hits dominate the MSA without contributing extra information.
@@ -163,7 +181,7 @@ and `build_a3m.py`. Keep one representative per cluster (the centroid).
 
 **Cost:** 10 × 3 = 30 runs.
 
-### E3 — `--identity` search-time filter
+### E3 — `--identity` search-time filter   `IN-SEARCH` (no post-search equivalent worth building — clustering covers it better)
 
 *(already supported by `mmseqs_cdr_search.py`; never invoked by
 `run_msa_pipeline.sh`)*
@@ -185,7 +203,7 @@ to `run_msa_pipeline.sh`).
 
 **Cost:** stage 2 is re-run too here → 10 × 2 non-baseline × (stage 2 + 4 + 5 + 6).
 
-### E4 — Top-N depth cap
+### E4 — Top-N depth cap   `BOTH-AVAILABLE` — post-search for tuning (cheap A/B); for production, MMseqs2's `--max-seqs` is the in-search equivalent (currently 10000 per CDR; lower it for the winning N)
 
 **Hypothesis:** AF3 has diminishing returns past some MSA depth. A
 smaller curated MSA may match or beat a deeper noisier one — and is
@@ -208,7 +226,7 @@ variants — (a) **by score**: keep top-N by MMseqs2 e-value; (b)
 
 **Cost:** 10 × 5 non-baseline = 50 runs.
 
-### E5 — CDR-similarity rerank (deferred)
+### E5 — CDR-similarity rerank (deferred)   `POST-SEARCH` only
 
 **Hypothesis:** ranking by combined CDR1+CDR2+CDR3 similarity to the
 query (not just CDR3-match score) yields a better top-N.
@@ -217,7 +235,7 @@ query (not just CDR3-match score) yields a better top-N.
 vs D5 differ noticeably). If random and by-score give the same RMSD,
 ranking is a non-issue and we skip this experiment.
 
-### E6 — OAS metadata filter (investigation step first)
+### E6 — OAS metadata filter (investigation step first)   `POST-SEARCH` only (metadata isn't available to MMseqs2 at search time)
 
 **Hypothesis:** dropping low-quality / unusual OAS entries (e.g. low
 read coverage, non-canonical isotype) improves signal.
@@ -254,11 +272,77 @@ prefer expanding existing capabilities**):
   injection at that.
 
 No filter is wired into the production pipeline until §3.4 says so.
-Even then, it ships as an opt-in flag, default OFF.
+Even then, it ships as an opt-in flag, default OFF — and §3.0 says
+prefer the in-search form for the production deployment when one exists.
 
 ---
 
-## 6. Open questions
+## 6. Post-tuning: mass-running a non-default recipe
+
+Distinct from the experiments themselves: once a particular combination
+of params is identified as a winner, users will want to run **all
+targets** through that exact recipe — without retyping flags or hacking
+the wrapper.
+
+**Design (deferred until tuning identifies which knobs matter):**
+
+- Make every tuned parameter overridable via an **environment variable**
+  in the wrappers. Defaults live in `_lib.sh` and `run_msa_pipeline.sh`
+  as `"${VAR:-<default>}"`, so unset = current production behaviour.
+- A "recipe" is then a `.env` file users can `source` before invoking
+  any stage. Example structure:
+
+  ```bash
+  # recipes/tuning_v2.env
+  export SEARCH_MODE=k5
+  export DB_SUFFIX=1984csv
+  export DB_DIR=mmseqs_cdr_db
+  export MSA_SENSITIVITY=4
+  export MSA_EVALUE=1000
+  export MSA_FILTER_LENGTH_DELTA=0.10
+  export MSA_FILTER_CLUSTER_ID=0.95
+  export MSA_FILTER_TOP_N=512
+  ```
+
+  Mass-run for a tuned recipe:
+
+  ```bash
+  source recipes/tuning_v2.env
+  bash scripts/inference/02_run_msa.sh             --from-file targets.tsv
+  # wait for COMPLETED, then on phoenix:
+  bash scripts/inference/03_run_baseline_af3.sh    --from-file targets.tsv
+  # ... etc.
+  ```
+
+- Each winning recipe is a single, reproducible, reviewable artifact
+  (file in the repo). The wrappers themselves stay parameter-free.
+
+**Why env vars over new flags:**
+
+- Plays naturally with `--from-file` batch mode (no per-target re-spec).
+- Zero churn on the wrapper interface; defaults stay clean.
+- A recipe is one file, not a long argv users have to remember.
+
+**What's needed to ship it (do later, not now):**
+
+1. Convert hardcoded constants in `_lib.sh` and `run_msa_pipeline.sh`
+   to `"${VAR:-<default>}"`.
+2. Thread new env vars through `run_msa_pipeline.sh` into the
+   `mmseqs_cdr_search.py multi-search` call.
+3. For each post-search filter that wins, add a matching env var that
+   `04_inject_msa.sh` reads to decide what A3M to use (filtered vs raw).
+4. Ship `recipes/production.env` (= current defaults) and any winning
+   recipes that emerge from the experiments in §4.
+
+We **don't** implement this until §3.4 marks at least one experiment
+as a winner — until then, the only knobs worth exposing are the ones we
+already have (`SEARCH_MODE`, `DB_SUFFIX`, `DB_DIR`), and those can be
+exposed in a 3-line change to `_lib.sh` if the need arises before
+tuning concludes.
+
+---
+
+## 7. Open questions
 
 - **Compute budget.** Tier 1 totals ~140 AF3 runs (~140-420 GPU-h
   depending on chain length and queue contention). Tier 2 multiplies by
@@ -271,8 +355,9 @@ Even then, it ships as an opt-in flag, default OFF.
 
 ---
 
-## 7. Status log
+## 8. Status log
 
 | Date | Note |
 |---|---|
 | 2026-06-01 | Plan drafted. Awaiting extended dataset to fill in target IDs in §3.2. |
+| 2026-06-01 | Added §3.0 (in-search vs post-search trade-off) and §6 (post-tuning mass-run via env-var recipes). No code changes yet. |
