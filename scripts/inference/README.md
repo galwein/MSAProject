@@ -142,8 +142,8 @@ sbatch --job-name=msa_<TARGET> \
 
 | Positional arg | Production default | Meaning |
 |---|---|---|
-| `<TARGET>` | (required) | Row id in the manifest. Output goes to `results/msa_<MODE>_<DB>/<TARGET>/`. |
-| `<CDR_MANIFEST>` | `data/benchAbsGray/cdrs.tsv` | TSV from stage 1a. |
+| `<TARGET>` | (required) | Must match a value in column 1 (`pdb_id`) of `<CDR_MANIFEST>`. The wrapper looks up that row to read the CDR sequences and the VH FASTA path. Output goes to `results/msa_<MODE>_<DB>/<TARGET>/`. |
+| `<CDR_MANIFEST>` | `data/benchAbsGray/cdrs.tsv` | TSV from stage 1a. Columns: `pdb_id, cdr1, cdr2, cdr3, vh_fasta, has_light_chain`. |
 | `<SEARCH_MODE>` | `default` | `default` = MMseqs2 auto k (=6) at `-s 7.5`. `k5` = `-k 5` (fewer seeds, more recall on short CDR3s). `exhaustive` = full Smith-Waterman (slow, max recall). |
 | `<DB_SUFFIX>` | `1984csv` | DB suffix → uses `mmseqs_cdr_db/cdr{1,2,3}_db_1984csv` (130M-entry OAS camel). Omit for the legacy 1.4M `cdr3_db_all`. |
 
