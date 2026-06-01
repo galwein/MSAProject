@@ -82,10 +82,12 @@ echo "QUERY_FASTA=${QUERY_FASTA}"
 
 # Warn when CDR3 is shorter than 8 aa: MMseqs2 k-mer prefilter (k=6) gets
 # only 1-2 seeds from a ≤7 aa query, giving essentially random recall.
-# In those cases we skip CDR3 and rely on CDR1/CDR2 hits.
+# We skip CDR3 search in that case. CDR1/CDR2 are tried but they're
+# inherently 5-7 aa (also below k=6), so they rarely rescue the MSA —
+# expect a query-only A3M for ultra-short CDR3 targets.
 CDR3_LEN=${#CDR3}
 if [ "$CDR3_LEN" -lt 8 ]; then
-    echo "WARNING: CDR3 '${CDR3}' is only ${CDR3_LEN} aa — too short for reliable MMseqs2 k-mer search. CDR3 DB search will be skipped; MSA will be built from CDR1/CDR2 hits only."
+    echo "WARNING: CDR3 '${CDR3}' is only ${CDR3_LEN} aa — too short for the MMseqs2 k-mer prefilter (k=6). CDR3 search will be skipped. CDR1/CDR2 will still be tried but they are usually too short (5-7 aa) to produce hits either, so the resulting MSA may contain only the query. Consider re-running with SEARCH_MODE=k5 or exhaustive if you need a deeper MSA."
     CDR3=""
 fi
 
