@@ -14,6 +14,7 @@
 #   sbatch --job-name=8oud_0 scripts/cdr_search/run_msa_pipeline.sh 8oud_0 data/benchAbsGray/cdrs.tsv exhaustive
 #   sbatch --job-name=8oud_0 scripts/cdr_search/run_msa_pipeline.sh 8oud_0 data/benchAbsGray/cdrs.tsv k5
 #   sbatch --job-name=8oud_0 scripts/cdr_search/run_msa_pipeline.sh 8oud_0 data/benchAbsGray/cdrs.tsv exhaustive 1984csv
+#   sbatch --job-name=8oud_0 scripts/cdr_search/run_msa_pipeline.sh 8oud_0 data/benchAbsGray/cdrs.tsv exhaustive 1984csv /some/other/db_dir
 #
 # First argument:  pdb_id (e.g. 8oud_0). Default: 7ox1_0 if omitted.
 # Second argument: path to cdrs.tsv manifest. Default: data/benchAbsGray/cdrs.tsv
@@ -21,6 +22,10 @@
 # Fourth argument: DB name suffix. If set, uses cdr{N}_db_{suffix} and
 #                  cdr{N}_{suffix}_mapping.json instead of the default DBs.
 #                  Example: "1984csv" → cdr3_db_1984csv + cdr3_1984csv_mapping.json
+# Fifth argument:  directory containing the CDR DBs. Default: mmseqs_cdr_db.
+#                  Use this to point at a DB set stored elsewhere on disk.
+#                  Same naming convention applies inside the dir:
+#                  <DB_DIR>/cdr{N}_db_{suffix} + <DB_DIR>/cdr{N}_{suffix}_mapping.{json,jsonl}
 #
 # To run for all nanobodies in a manifest:
 #   MANIFEST=data/benchAbsGray/cdrs.tsv
@@ -46,6 +51,7 @@ NANOBODY_NAME="${1:-7ox1_0}"
 CDR_MANIFEST="${2:-data/benchAbsGray/cdrs.tsv}"
 SEARCH_MODE="${3:-exhaustive}"
 DB_NAME="${4:-}"
+DB_DIR="${5:-mmseqs_cdr_db}"
 
 if [ -n "$DB_NAME" ]; then
     OUTDIR="results/msa_${SEARCH_MODE}_${DB_NAME}/${NANOBODY_NAME}"
@@ -94,20 +100,21 @@ _find_mapping() {
 }
 
 if [ -n "$DB_NAME" ]; then
-    CDR1_DB="mmseqs_cdr_db/cdr1_db_${DB_NAME}"
-    CDR1_MAP=$(_find_mapping "mmseqs_cdr_db/cdr1_${DB_NAME}_mapping")
-    CDR2_DB="mmseqs_cdr_db/cdr2_db_${DB_NAME}"
-    CDR2_MAP=$(_find_mapping "mmseqs_cdr_db/cdr2_${DB_NAME}_mapping")
-    CDR3_DB="mmseqs_cdr_db/cdr3_db_${DB_NAME}"
-    CDR3_MAP=$(_find_mapping "mmseqs_cdr_db/cdr3_${DB_NAME}_mapping")
+    CDR1_DB="${DB_DIR}/cdr1_db_${DB_NAME}"
+    CDR1_MAP=$(_find_mapping "${DB_DIR}/cdr1_${DB_NAME}_mapping")
+    CDR2_DB="${DB_DIR}/cdr2_db_${DB_NAME}"
+    CDR2_MAP=$(_find_mapping "${DB_DIR}/cdr2_${DB_NAME}_mapping")
+    CDR3_DB="${DB_DIR}/cdr3_db_${DB_NAME}"
+    CDR3_MAP=$(_find_mapping "${DB_DIR}/cdr3_${DB_NAME}_mapping")
 else
-    CDR1_DB="mmseqs_cdr_db/cdr1_db"
-    CDR1_MAP=$(_find_mapping "mmseqs_cdr_db/cdr1_mapping")
-    CDR2_DB="mmseqs_cdr_db/cdr2_db"
-    CDR2_MAP=$(_find_mapping "mmseqs_cdr_db/cdr2_mapping")
-    CDR3_DB="mmseqs_cdr_db/cdr3_db_all"
-    CDR3_MAP=$(_find_mapping "mmseqs_cdr_db/cdr3_mapping")
+    CDR1_DB="${DB_DIR}/cdr1_db"
+    CDR1_MAP=$(_find_mapping "${DB_DIR}/cdr1_mapping")
+    CDR2_DB="${DB_DIR}/cdr2_db"
+    CDR2_MAP=$(_find_mapping "${DB_DIR}/cdr2_mapping")
+    CDR3_DB="${DB_DIR}/cdr3_db_all"
+    CDR3_MAP=$(_find_mapping "${DB_DIR}/cdr3_mapping")
 fi
+echo "DB dir: $DB_DIR  (suffix: ${DB_NAME:-<default>})"
 
 # ==============================================================================
 
