@@ -1,5 +1,7 @@
 # MSAproject
 
+> **🚀 Quick-start — predict the structure of a new nanobody:** see [**`scripts/inference/README.md`**](scripts/inference/README.md).
+
 Nanobody (VHH) structure prediction with **AlphaFold3 + custom CDR-based MSAs**.
 
 We build domain-specific MSAs by searching a query nanobody's **CDR3** against the
@@ -39,5 +41,3 @@ All design rationale, daily progress, audits, and reference notes live in the
 - **[daily_summaries/](../../wiki/daily_summaries)** — session-by-session log of
   experiments, bugs found, decisions made
 
-Quick-start for running the pipeline on a new nanobody: see
-[`scripts/inference/README.md`](scripts/inference/README.md).
